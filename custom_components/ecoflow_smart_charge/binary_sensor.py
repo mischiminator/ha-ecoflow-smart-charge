@@ -1,6 +1,8 @@
 """Fail-closed runtime indicators."""
 
 from homeassistant.components.binary_sensor import BinarySensorEntity
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .entity import RuntimeEntity
 from .runtime import SmartChargeConfigEntry
@@ -18,7 +20,7 @@ KEYS = (
 
 class GateSensor(RuntimeEntity, BinarySensorEntity):
     @property
-    def is_on(self):
+    def is_on(self) -> bool:
         gate = self.runtime.last_snapshot or {}
         if self.key == "session_active":
             return (
@@ -35,5 +37,7 @@ class GateSensor(RuntimeEntity, BinarySensorEntity):
         return bool(gate.get("allowed") and gate.get("valid") and gate.get("master"))
 
 
-async def async_setup_entry(hass, entry: SmartChargeConfigEntry, async_add_entities):
+async def async_setup_entry(
+    hass: HomeAssistant, entry: SmartChargeConfigEntry, async_add_entities: AddEntitiesCallback
+) -> None:
     async_add_entities([GateSensor(entry, key) for key in KEYS])

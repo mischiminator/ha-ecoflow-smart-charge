@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import logging
-from datetime import UTC, datetime, timedelta
+from collections.abc import Mapping, Sequence
+from datetime import UTC, date, datetime, timedelta, tzinfo
+from typing import TYPE_CHECKING, Any, TypedDict, TypeGuard, cast
 
+from homeassistant.core import HomeAssistant, State
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.util import dt as dt_util
 
@@ -13,13 +16,27 @@ from .planner.core import (
     PRICE_MAX_AGE,
     Battery,
     PlannerInput,
+    PlanResult,
     PricePoint,
     build_hourly_profile,
     decide,
 )
 from .planner.forecast import solar_day as forecast_solar_day
+from .runtime import Gate, SmartChargeConfigEntry
 from .settings import effective_settings
-from .storage import finite
+from .storage import PersistentSessionStore, finite
+
+if TYPE_CHECKING:
+    from homeassistant.components.recorder.statistics import StatisticsRow
+
+
+class ProfileRow(TypedDict):
+    start: datetime
+    grid: float
+    pv: float
+    charges: tuple[float, ...]
+    discharges: tuple[float, ...]
+
 
 _LOGGER = logging.getLogger(__name__)
 # EcoFlow reports SOC about every minute. Commands use their own strict, post-intent
@@ -27,14 +44,14 @@ _LOGGER = logging.getLogger(__name__)
 DEVICE_MAX_AGE = 600
 
 
-def fresh(state, now, seconds):
+def fresh(state: State | None, now: datetime, seconds: float) -> TypeGuard[State]:
     if state is None or state.state in ("unknown", "unavailable"):
         return False
     stamp = state.last_reported
     return stamp.tzinfo is not None and 0 <= (now - stamp).total_seconds() < seconds
 
 
-def leader_reserve(hass, data, now):
+def leader_reserve(hass: HomeAssistant, data: Mapping[str, Any], now: datetime) -> str | None:
     """Reserve entity of the system master: the only battery reporting a system load."""
     active = []
     for load, reserve in zip(
@@ -49,7 +66,7 @@ def leader_reserve(hass, data, now):
     return active[0] if len(active) == 1 else None
 
 
-def parse_prices(response, tariff):
+def parse_prices(response: Mapping[str, Any], tariff: str) -> tuple[PricePoint, ...]:
     rows = response["prices"].get(tariff)
     if not isinstance(rows, list) or not rows:
         raise ValueError("selected_tariff_missing")
@@ -62,7 +79,9 @@ def parse_prices(response, tariff):
     return tuple(result)
 
 
-def join_statistics(raw, keys, zone):
+def join_statistics(
+    raw: Mapping[str, Sequence[Mapping[str, Any]]], keys: Sequence[str], zone: tzinfo | None
+) -> list[ProfileRow]:
     """Keys are grid, PV, then n charge and n discharge energy statistics."""
     batteries, odd = divmod(len(keys) - 2, 2)
     if odd or not 1 <= batteries <= MAX_BATTERIES or len(set(keys)) != len(keys):
@@ -97,12 +116,14 @@ def join_statistics(raw, keys, zone):
     ]
 
 
-async def hourly_changes(hass, keys, start, end):
+async def hourly_changes(
+    hass: HomeAssistant, keys: Sequence[str], start: datetime, end: datetime
+) -> dict[str, list[StatisticsRow]]:
     """Hourly energy changes in kWh; every key needs energy statistics."""
     from functools import partial
 
-    from homeassistant.components.recorder import get_instance
     from homeassistant.components.recorder.statistics import get_metadata, statistics_during_period
+    from homeassistant.helpers.recorder import get_instance
 
     instance = get_instance(hass)
     metadata = await instance.async_add_executor_job(
@@ -125,11 +146,15 @@ async def hourly_changes(hass, keys, start, end):
     )
 
 
-async def read_statistics(hass, keys, start, end, zone):
+async def read_statistics(
+    hass: HomeAssistant, keys: Sequence[str], start: datetime, end: datetime, zone: tzinfo | None
+) -> list[ProfileRow]:
     return join_statistics(await hourly_changes(hass, keys, start, end), keys, zone)
 
 
-async def read_daily_pv(hass, entity, start, end):
+async def read_daily_pv(
+    hass: HomeAssistant, entity: str, start: datetime, end: datetime
+) -> tuple[float, int]:
     raw = await hourly_changes(hass, [entity], start, end)
     values = {}
     duplicates = set()
@@ -151,20 +176,22 @@ async def read_daily_pv(hass, entity, start, end):
 class SourceReader:
     """One coordinated immutable planning input per refresh; live gates never cached."""
 
-    def __init__(self, hass, entry, journal):
+    def __init__(
+        self, hass: HomeAssistant, entry: SmartChargeConfigEntry, journal: PersistentSessionStore
+    ) -> None:
         self.hass, self.entry, self.journal = hass, entry, journal
-        self.rows = []
-        self.history_day = None
-        self.prices = ()
-        self.prices_fetched = None
-        self.last_plan = None
-        self.input = None
-        self.error = None
-        self._logged_error = None
-        self.settings = {}
+        self.rows: list[ProfileRow] = []
+        self.history_day: date | None = None
+        self.prices: tuple[PricePoint, ...] = ()
+        self.prices_fetched: datetime | None = None
+        self.last_plan: PlanResult | None = None
+        self.input: PlannerInput | None = None
+        self.error: str | None = None
+        self._logged_error: str | None = None
+        self.settings: dict[str, Any] = {}
 
     @property
-    def data(self):
+    def data(self) -> Mapping[str, Any]:
         data = self.entry.data
         if data.get("pv_entity"):
             return data
@@ -173,7 +200,7 @@ class SourceReader:
 
         return {**data, "pv_entity": own_pv_entity(self.hass, self.entry.entry_id)}
 
-    def trigger_ids(self):
+    def trigger_ids(self) -> list[str]:
         """Sources whose change can flip the charge decision at once.
 
         Meters, SOC and forecasts report every few seconds; the minute safety check and
@@ -190,7 +217,16 @@ class SourceReader:
                 result.extend(data[key])
         return result
 
-    def numeric(self, key, now, age, *, low=0, high=1000, units=None):
+    def numeric(
+        self,
+        key: str,
+        now: datetime,
+        age: float | None,
+        *,
+        low: float = 0,
+        high: float = 1000,
+        units: set[str] | None = None,
+    ) -> float:
         state = self.hass.states.get(key)
         if age is None:
             if state is None or state.state in ("unknown", "unavailable"):
@@ -204,11 +240,11 @@ class SourceReader:
             return finite(float(state.state), low * 1000, high * 1000) / 1000
         return finite(float(state.state), low, high)
 
-    async def refresh(self):
+    async def refresh(self) -> Gate:
         now = dt_util.now()
         data = self.data
         settings = effective_settings({**self.entry.options, **self.settings})
-        gate = {
+        gate: Gate = {
             "master": settings.get("master", False),
             "allowed": False,
             "valid": False,
@@ -252,9 +288,9 @@ class SourceReader:
                     blocking=True,
                     return_response=True,
                 )
-                self.prices = parse_prices(response, data["tariff_key"])
+                self.prices = parse_prices(cast(Mapping[str, Any], response), data["tariff_key"])
                 self.prices_fetched = now
-            price_state = self.hass.states.get(data["price_entity"])
+            price_state = cast(State, self.hass.states.get(data["price_entity"]))
             current = self.numeric(
                 data["price_entity"],
                 now,
@@ -272,7 +308,7 @@ class SourceReader:
             ]
             original = self.journal.record.reserves_before if self.journal.record else {}
             reserves = [
-                original.get(e)
+                original[e]
                 if e in original
                 # EcoFlow reports the backup reserve only when it changes: no age limit.
                 else self.numeric(e, now, None, low=3, high=100, units={"%"})
@@ -348,18 +384,22 @@ class SourceReader:
                 "net_saving_too_low",
             }
             gate.update(
-                allowed=plan.allowed,
-                valid=profile.valid and (protection or shadow) and plan.reason in valid_reasons,
-                self_powered=protection,
-                full=all(s >= 100 for s in soc),
-                solar_day=solar_day,
-                reason=plan.reason,
-                advantage=plan.price_advantage_percent,
-                net_saving=plan.net_saving_ct,
-                targets=dict.fromkeys(data["reserve_entities"], plan.target_soc)
-                if plan.target_soc is not None
-                else {},
-                profile_valid=profile.valid,
+                {
+                    "allowed": plan.allowed,
+                    "valid": profile.valid
+                    and (protection or shadow)
+                    and plan.reason in valid_reasons,
+                    "self_powered": protection,
+                    "full": all(s >= 100 for s in soc),
+                    "solar_day": solar_day,
+                    "reason": plan.reason,
+                    "advantage": plan.price_advantage_percent,
+                    "net_saving": plan.net_saving_ct,
+                    "targets": dict.fromkeys(data["reserve_entities"], plan.target_soc)
+                    if plan.target_soc is not None
+                    else {},
+                    "profile_valid": profile.valid,
+                }
             )
         except (
             KeyError,
@@ -378,7 +418,7 @@ class SourceReader:
         self._logged_error = self.error
         return gate
 
-    async def learn(self):
+    async def learn(self) -> None:
         # Called under the same runtime lock as planning, services and device commands.
         from dataclasses import asdict
         from datetime import date

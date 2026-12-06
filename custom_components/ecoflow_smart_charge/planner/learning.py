@@ -1,5 +1,6 @@
 """Immutable PV-learning transitions. The adapter supplies completed day evidence."""
 
+from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from datetime import date
 from statistics import median
@@ -46,7 +47,7 @@ def learn_day(
 
 
 def learn_pv_correction(
-    ratios: list[float], *, actual_kwh: float, forecast_kwh: float, hourly_rows: int
+    ratios: list[float], *, actual_kwh: float, forecast_kwh: float | None, hourly_rows: int
 ) -> tuple[float, ...]:
     prior = tuple(ratios[-14:])
     if (
@@ -62,6 +63,6 @@ def learn_pv_correction(
     return (*prior, ratio)[-14:] if 0 <= ratio <= 5 else prior
 
 
-def correction_from_ratios(ratios) -> float | None:
+def correction_from_ratios(ratios: Iterable[float]) -> float | None:
     clean = [r for r in ratios if number(r) and 0 <= r <= 5][-14:]
     return median(clean) if len(clean) >= 3 else None

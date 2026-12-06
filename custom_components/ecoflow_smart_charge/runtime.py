@@ -3,13 +3,36 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Awaitable, Callable, Iterable, Mapping
 from datetime import UTC, datetime
+from typing import TYPE_CHECKING, Any, TypedDict, cast
 from uuid import uuid4
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.exceptions import HomeAssistantError
 
-from .storage import finite
+from .storage import PersistentSessionStore, SessionRecord, finite
+
+if TYPE_CHECKING:
+    from homeassistant.core import HomeAssistant
+
+    from .reader import SourceReader
+
+
+class Gate(TypedDict, total=False):
+    valid: bool
+    allowed: bool
+    master: bool
+    full: bool
+    reason: str
+    detail: str
+    self_powered: bool
+    solar_day: str
+    advantage: float | None
+    net_saving: float
+    targets: dict[str, float]
+    profile_valid: bool
+
 
 # Forecasts move every quarter hour; smaller target changes are not worth a command.
 RETARGET_POINTS = 2.0
@@ -22,17 +45,21 @@ type SmartChargeConfigEntry = ConfigEntry[Runtime]
 class Runtime:
     """No entity/service/timer may bypass this entry-local lock and executor."""
 
+    hass: HomeAssistant
+    entry: SmartChargeConfigEntry
+    reader: SourceReader
+
     def __init__(
         self,
-        mode,
-        journal,
-        read_reserve,
-        write_reserve,
+        mode: str,
+        journal: PersistentSessionStore,
+        read_reserve: Callable[[str], Awaitable[tuple[str | float | None, datetime | None]]],
+        write_reserve: Callable[[str, float], Awaitable[None]],
         *,
-        evaluate=None,
-        writers=(),
-        leader=None,
-    ):
+        evaluate: Callable[[], Awaitable[Gate]] | None = None,
+        writers: Iterable[str] = (),
+        leader: Callable[[], str | None] | None = None,
+    ) -> None:
         # Shadow is a test mode: plan only, never send hardware commands.
         self.mode = mode if mode in ("shadow", "active") else "shadow"
         self.journal = journal
@@ -42,48 +69,49 @@ class Runtime:
         self._leader = leader
         self._lock = asyncio.Lock()
         self.status = "recovery_blocked" if journal.blocked else self._idle_status()
-        self.last_snapshot = None
+        self.last_snapshot: Gate | None = None
         self.closed = False
         # Set by a failed unload: the timers may only finish the restore, never start anew.
         self.draining = False
-        self.cancels = []
-        self.listeners = set()
-        self.last_error = None
-        self.applied_options = {}
+        self.cancels: list[Callable[[], None]] = []
+        self.listeners: set[Callable[[], None]] = set()
+        self.last_error: str | None = None
+        self.applied_options: dict[str, Any] = {}
 
-    def subscribe(self, callback):
+    def subscribe(self, callback: Callable[[], None]) -> Callable[[], None]:
         self.listeners.add(callback)
         return lambda: self.listeners.discard(callback)
 
-    def notify(self):
+    def notify(self) -> None:
         for callback in tuple(self.listeners):
             callback()
 
-    def _idle_status(self):
+    def _idle_status(self) -> str:
         if self.journal.record:
             return "recovery_pending"
         return "shadow" if self.mode == "shadow" else "idle"
 
-    async def _gate(self):
+    async def _gate(self) -> Gate:
         if self.closed or self.journal.blocked or self._evaluate is None:
             return {"valid": False, "allowed": False, "master": False}
         gate = await self._evaluate()
         self.last_snapshot = gate
         return gate
 
-    def _mapping_valid(self):
+    def _mapping_valid(self) -> bool:
         # Count and uniqueness are fixed by the config flow; a session must match the mapping.
         return bool(self.writers) and (
             self.journal.record is None
             or set(self.journal.record.reserves_before) == set(self.writers)
         )
 
-    async def _reported(self, entity, desired, *, unchanged_ok=False):
+    async def _reported(self, entity: str, desired: float, *, unchanged_ok: bool = False) -> bool:
         try:
             value, stamp = await self._read(entity)
-            value = finite(float(value), 3)
+            stamp = cast(datetime, stamp)
+            value = finite(float(cast(str | float, value)), 3)
             now = datetime.now(UTC)
-            record = self.journal.record
+            record = cast(SessionRecord, self.journal.record)
             thresholds = [record.created_at, record.intent_at.get(entity, record.created_at)]
             if record.restore_started_at:
                 thresholds.append(record.restore_started_at)
@@ -107,7 +135,7 @@ class Runtime:
         except TypeError, ValueError, AttributeError, KeyError:
             return False
 
-    async def _execute(self, targets, *, restore):
+    async def _execute(self, targets: dict[str, float], *, restore: bool) -> bool:
         if self.mode != "active" or not self._mapping_valid():
             self.status = self._idle_status()
             return False
@@ -115,12 +143,12 @@ class Runtime:
             if not isinstance(targets, dict) or set(targets) != set(self.writers):
                 raise ValueError("targets do not match configured writers")
             for entity, value in targets.items():
-                finite(value, self.journal.record.reserves_before[entity])
+                finite(value, cast(SessionRecord, self.journal.record).reserves_before[entity])
         except ValueError:
             self.last_error = "invalid_command_targets"
             return False
         phase = "restore_pending" if restore else "charge_pending"
-        if restore and self.journal.record.phase != "restore_pending":
+        if restore and cast(SessionRecord, self.journal.record).phase != "restore_pending":
             await self.journal.async_update_phase("restore_pending", targets)
         leader = self._leader() if self._leader else None
         leader = leader if leader in targets else None
@@ -142,7 +170,7 @@ class Runtime:
         self.status = phase
         commands = {leader: targets[leader]} if leader else pending
         for entity, target in commands.items():
-            record = self.journal.record
+            record = cast(SessionRecord, self.journal.record)
             intent = record.intent_at.get(entity)
             if intent is not None:
                 stamp = datetime.fromisoformat(intent)
@@ -165,14 +193,14 @@ class Runtime:
         # Even an ACK with synchronous state update is only confirmed on next observation.
         return False
 
-    def _charge_targets(self):
-        record = self.journal.record
+    def _charge_targets(self) -> dict[str, float]:
+        record = cast(SessionRecord, self.journal.record)
         return dict(record.charge_targets) or {e: 100.0 for e in record.reserves_before}
 
-    async def _continue_charge(self, gate):
+    async def _continue_charge(self, gate: Gate) -> bool:
         """Follow the latest plan's shared target; reserves never drop below the originals."""
         current = self._charge_targets()
-        originals = self.journal.record.reserves_before
+        originals = cast(SessionRecord, self.journal.record).reserves_before
         try:
             planned = gate["targets"]
             wanted = {e: max(finite(planned[e], 3), originals[e]) for e in originals}
@@ -183,11 +211,11 @@ class Runtime:
             current = wanted
         return await self._execute(current, restore=False)
 
-    async def _charge_allowed(self):
+    async def _charge_allowed(self) -> bool:
         gate = await self._gate()
         return all(gate.get(k) for k in ("valid", "allowed", "master"))
 
-    async def _start(self, reserves_before):
+    async def _start(self, reserves_before: dict[str, float] | None) -> bool:
         gate = await self._gate()
         if self.draining or self.mode != "active" or not self._mapping_valid():
             return False
@@ -197,7 +225,10 @@ class Runtime:
         if not all(gate.get(k) for k in ("valid", "allowed", "master")):
             return False
         if reserves_before is None:
-            reserves_before = {e: finite(float((await self._read(e))[0]), 3) for e in self.writers}
+            reserves_before = {
+                e: finite(float(cast(str | float, (await self._read(e))[0])), 3)
+                for e in self.writers
+            }
         if set(reserves_before) != set(self.writers):
             return False
         try:
@@ -214,7 +245,7 @@ class Runtime:
         )
         return await self._execute(targets, restore=False)
 
-    async def _restore(self):
+    async def _restore(self) -> bool:
         record = self.journal.record
         if self.journal.blocked:
             self.status = "recovery_blocked"
@@ -229,7 +260,7 @@ class Runtime:
             await self.journal.async_set_marker(record.solar_day)
         return await self._execute(dict(record.reserves_before), restore=True)
 
-    async def async_recalculate(self):
+    async def async_recalculate(self) -> None:
         async with self._lock:
             gate = await self._gate()
             self.status = self._idle_status()
@@ -248,7 +279,7 @@ class Runtime:
                     await self._start(None)
             self.notify()
 
-    async def async_set_setting(self, key, value):
+    async def async_set_setting(self, key: str, value: str | float | bool) -> None:
         from .settings import merge_settings
 
         merge_settings(self.entry.options, {key: value})
@@ -275,12 +306,12 @@ class Runtime:
                 )
                 self.notify()
 
-    async def async_apply_options(self):
+    async def async_apply_options(self) -> None:
         """Apply native options without unloading a live controller or its journal."""
         async with self._lock:
             await self._async_apply_current_options()
 
-    async def _async_apply_current_options(self):
+    async def _async_apply_current_options(self) -> None:
         # Read after acquiring the lock: queued listeners must not replay stale
         # options over newer writes. Entity writes must apply pending native
         # control transitions before marking their merged options as applied.
@@ -295,7 +326,9 @@ class Runtime:
             # yielded to another save; settle every live transition before
             # releasing the lock, not just the snapshot that started this call.
 
-    async def _async_apply_options(self, options, changes):
+    async def _async_apply_options(
+        self, options: Mapping[str, Any], changes: Mapping[str, Any]
+    ) -> None:
         """Shared settings transition, called only under the runtime lock."""
         try:
             stopping = ("master" in changes and not changes["master"]) or (
@@ -312,7 +345,7 @@ class Runtime:
             self.applied_options = dict(options)
             self.notify()
 
-    async def async_close(self, *, final=False):
+    async def async_close(self, *, final: bool = False) -> bool:
         async with self._lock:
             try:
                 if self.mode == "active" and self.journal.record:
