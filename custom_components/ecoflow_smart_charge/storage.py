@@ -70,8 +70,8 @@ def validate_session(raw):
     for targets in (record.pending_targets, record.charge_targets, record.intent_targets):
         if not isinstance(targets, dict) or set(targets) - writers:
             raise ValueError("invalid target writers")
-        for value in targets.values():
-            finite(value, 3)
+        for entity, value in targets.items():
+            finite(value, record.reserves_before[entity])
     if record.charge_targets and set(record.charge_targets) != writers:
         raise ValueError("incomplete charge targets")
     for mapping, value_type in (

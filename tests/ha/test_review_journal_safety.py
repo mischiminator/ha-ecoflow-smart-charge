@@ -18,12 +18,15 @@ from custom_components.ecoflow_smart_charge.storage import PersistentSessionStor
         ("charge_targets", {"number.a": float("nan")}),
         ("charge_targets", {"number.a": 101}),
         ("charge_targets", {"number.a": 2}),
+        ("charge_targets", {"number.a": 9}),
         ("charge_targets", []),
         ("pending_targets", {"number.unrelated": 55}),
         ("pending_targets", {"number.a": "70"}),
+        ("pending_targets", {"number.a": 9}),
         ("pending_targets", None),
         ("intent_targets", {"number.unrelated": 55}),
         ("intent_targets", {"number.a": float("inf")}),
+        ("intent_targets", {"number.a": 9}),
         ("intent_targets", []),
         ("intent_at", {"number.unrelated": "2026-01-04T20:00:00+00:00"}),
         ("intent_at", {"number.a": "2026-01-04T20:00:00"}),
@@ -70,7 +73,7 @@ async def test_legacy_journal_without_new_target_bookkeeping_still_loads():
 
 
 @pytest.mark.parametrize("restore", [False, True])
-@pytest.mark.parametrize("invalid", ["extra", "missing", "nonfinite", "out_of_range"])
+@pytest.mark.parametrize("invalid", ["extra", "missing", "nonfinite", "out_of_range", "below_original"])
 async def test_executor_rejects_bad_target_set_before_saving_or_writing(restore, invalid):
     runtime, disk, values, _, calls, _ = await rig()
     await runtime.journal.async_capture_before_command("test", values, dict.fromkeys(values, 70))
@@ -81,6 +84,8 @@ async def test_executor_rejects_bad_target_set_before_saving_or_writing(restore,
         targets.pop(next(iter(values)))
     elif invalid == "nonfinite":
         targets[next(iter(values))] = float("nan")
+    elif invalid == "below_original":
+        targets[next(iter(values))] = values[next(iter(values))] - 1
     else:
         targets[next(iter(values))] = 101
     before = deepcopy(disk.data)

@@ -114,8 +114,8 @@ class Runtime:
         try:
             if not isinstance(targets, dict) or set(targets) != set(self.writers):
                 raise ValueError("targets do not match configured writers")
-            for value in targets.values():
-                finite(value, 3)
+            for entity, value in targets.items():
+                finite(value, self.journal.record.reserves_before[entity])
         except ValueError:
             self.last_error = "invalid_command_targets"
             return False
