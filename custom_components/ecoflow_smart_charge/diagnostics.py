@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
 from .const import DOMAIN
+from .runtime import SmartChargeConfigEntry
 
 
-async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ConfigEntry) -> dict:
+async def async_get_config_entry_diagnostics(
+    hass: HomeAssistant, entry: SmartChargeConfigEntry
+) -> dict:
     runtime = getattr(entry, "runtime_data", None)
     journal = getattr(runtime, "journal", None)
     record = getattr(journal, "record", None)

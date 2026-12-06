@@ -6,6 +6,7 @@ import asyncio
 from datetime import UTC, datetime
 from uuid import uuid4
 
+from homeassistant.config_entries import ConfigEntry
 from homeassistant.exceptions import HomeAssistantError
 
 from .storage import finite
@@ -14,6 +15,8 @@ from .storage import finite
 RETARGET_POINTS = 2.0
 # EcoFlow syncs a master's reserve to its slaves within seconds and reports only changes.
 UNCHANGED_GRACE = 120
+
+type SmartChargeConfigEntry = ConfigEntry[Runtime]
 
 
 class Runtime:

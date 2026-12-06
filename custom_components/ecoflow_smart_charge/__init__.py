@@ -14,8 +14,9 @@ from .const import DOMAIN, PLATFORMS, STORE_VERSION
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 if TYPE_CHECKING:
-    from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import HomeAssistant
+
+    from .runtime import SmartChargeConfigEntry
 
 
 async def async_setup(hass: HomeAssistant, config: dict) -> bool:
@@ -72,7 +73,7 @@ async def _register_card(hass: HomeAssistant) -> None:
     add_extra_js_url(hass, f"{CARD_URL}?v={hashlib.sha256(content).hexdigest()[:12]}")
 
 
-async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+async def async_setup_entry(hass: HomeAssistant, entry: SmartChargeConfigEntry) -> bool:
     from homeassistant.const import EVENT_HOMEASSISTANT_STARTED, EVENT_HOMEASSISTANT_STOP
     from homeassistant.core import callback
     from homeassistant.helpers.event import async_track_state_change_event, async_track_time_change
@@ -171,7 +172,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     return True
 
 
-async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+async def async_unload_entry(hass: HomeAssistant, entry: SmartChargeConfigEntry) -> bool:
     runtime = entry.runtime_data
     safe = await runtime.async_close()
     if not safe:
