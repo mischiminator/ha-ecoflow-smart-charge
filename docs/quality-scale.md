@@ -108,6 +108,10 @@ python -m ruff format --check .
 
 Observed functional checkpoint: **501 tests passed**, all 22 Python modules at **100% statement and branch coverage**, **1,600 statements / 486 branches**. Strict mypy passed all 22 modules; Ruff lint/format passed. The official hassfest container also validated the read-only checkout with zero invalid integrations (image digest `sha256:fde7847abc1fcbd73ca89b69b11b2d0335111fd001d6e5c03770d4a098ebd761`, networking disabled). Tests include simulated transport failures and preserve journal/stop-setting behavior; they are not physical battery tests. Later verification-only tests may increase the test count without changing this checkpoint.
 
+## Independent review
+
+Independent code review approved the implementation at `e0a9ea2125a4090457ae621421453177050a78cf`. The separate rule review identified two explicit checklist gaps and one wording correction. Follow-up review at `34780422031bc88f6b3e7168cc07c665cdf7582d` confirmed all three closed: created-entry identity assertions, INFO-level transition logging and the older-HA entry-scoped repair wording. It independently ran 71 focused tests and confirmed **42 Met / 12 N/A / 0 Not met / 0 Unknown**. The complete historical reports and closure addendum are retained outside the source checkout.
+
 ## Limits
 
 No official tier is awarded to custom integrations. This task does not publish, deploy, restart Home Assistant or send physical reserve commands. Real-device operation, future support responsiveness, and current-branch remote HACS/hassfest jobs are not established by offline pytest/mypy. Review the diff and validate the integration in a real installation before a release. The released baseline remains v1.1.1 until a separately authorized release.

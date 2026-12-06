@@ -18,7 +18,14 @@ The existing planner, synchronized reserve policy, original-reserve floors, dura
 - [x] Add failure/availability/repair/entity UX regressions; implement minimal shared fixes.
 - [x] Integrate strictly typed code and CI enforcement from isolated worktree.
 - [x] Finish documentation and rule matrix, without inventing account/discovery/device APIs.
-- [ ] Full offline suite/coverage, mypy strict, lint/format, metadata/localization/package checks; independent review; logical local commits.
+- [x] Full offline suite/coverage, mypy strict, lint/format, metadata/localization/package checks; independent review; logical local commits.
+
+## Verified completion
+- Final independently accepted application/evidence ref: `34780422031bc88f6b3e7168cc07c665cdf7582d`. All54 rules: 42 Met, 12 N/A, zero Not met/Unknown; no official custom tier.
+- Full offline suite: 501 passed; all22 modules 100% measured statement/branch coverage (1,600 statements, 486 branches). Strict mypy, Ruff lint/format and dependency compatibility pass.
+- Official hassfest, pinned image digest `sha256:fde7847abc1fcbd73ca89b69b11b2d0335111fd001d6e5c03770d4a098ebd761`, read-only source/network disabled: 1 integration, 0 invalid. Package archive: all30 tracked files match HEAD byte-for-byte; no caches or Finder metadata.
+- Independent code review approved; independent rule review closed F1/F2/D1 and reran71 focused tests. Reports are under `/opt/data/reviews/ecoflow-smart-charge-platinum/`.
+- No push, release, HA deployment/restart or battery commands. Real installation/hardware validation and current-branch remote CI remain outside this local task.
 
 ## Parallel ownership
 Typing worker owns `/opt/data/projects/ha-ecoflow-smart-charge-typing` and local `chore/platinum-typing` commits. Parent owns functional quality changes in the normal checkout; parent reconciles overlap explicitly. Audit worker is read-only and writes its matrix outside the repository. No concurrent modification of the same working-tree file.
