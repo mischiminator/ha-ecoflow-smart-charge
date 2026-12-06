@@ -103,3 +103,4 @@ async def test_source_loss_and_recovery_are_logged_once(hass, active_controller,
     ]
     assert sum("Cannot plan" in r.message for r in records) == 1
     assert sum("recovered" in r.message.lower() for r in records) == 1
+    assert all(r.levelno == logging.INFO for r in records)

@@ -414,7 +414,7 @@ class SourceReader:
             self.last_plan = None
             self.error = gate["detail"] = f"{type(err).__name__}: {err}"
             if self._logged_error is None:
-                _LOGGER.warning("Cannot plan, charging blocked: %s", self.error)
+                _LOGGER.info("Cannot plan, charging blocked: %s", self.error)
         if self.error is None and self._logged_error is not None:
             _LOGGER.info("Source data recovered; planning resumed")
         self._logged_error = self.error
