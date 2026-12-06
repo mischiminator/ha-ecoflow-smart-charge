@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from math import floor, sqrt
+from typing import cast
 
 from .forecast import build_curve
 from .learning import correction_from_ratios, learn_pv_correction
@@ -101,7 +102,7 @@ class PlanResult:
 
 
 def build_hourly_profile(
-    rows: Iterable[dict[str, object]], *, now: datetime | None = None
+    rows: Iterable[Mapping[str, object]], *, now: datetime | None = None
 ) -> HourlyProfile:
     """Average complete local days; repeated DST hours are distinct UTC samples."""
     buckets: list[list[tuple[float, float]]] = [[] for _ in range(24)]
@@ -119,14 +120,21 @@ def build_hourly_profile(
             if instant in seen:
                 continue
             seen.add(instant)
-            if end and not begin.astimezone(UTC) <= instant < end.astimezone(UTC):
+            if end and not cast(datetime, begin).astimezone(UTC) <= instant < end.astimezone(UTC):
                 continue
             grid, pv = row["grid"], row["pv"]
-            charges, discharges = tuple(row["charges"]), tuple(row["discharges"])
+            charges = tuple(cast(Iterable[object], row["charges"]))
+            discharges = tuple(cast(Iterable[object], row["discharges"]))
             if not 1 <= len(charges) == len(discharges) <= MAX_BATTERIES:
                 continue
-            if not all(number(v) for v in (grid, pv, *charges, *discharges)):
+            if (
+                not number(grid)
+                or not number(pv)
+                or not all(number(v) for v in (*charges, *discharges))
+            ):
                 continue
+            charges = cast(tuple[float, ...], charges)
+            discharges = cast(tuple[float, ...], discharges)
             if any(v < 0 for v in (*charges, *discharges)):
                 continue
         except KeyError, TypeError, ValueError:
@@ -169,15 +177,17 @@ def _reason(value: PlannerInput) -> str | None:
             current = point.price_ct
     if current is None:
         return "price_gap"
-    if abs(current - value.current_price_ct) >= 0.051:
+    if abs(current - cast(float, value.current_price_ct)) >= 0.051:
         return "current_price_mismatch"
     return None
 
 
-def common_target(batteries, capacities, grid_kwh: float) -> float:
+def common_target(
+    batteries: Sequence[Battery], capacities: Sequence[float], grid_kwh: float
+) -> float:
     """Lowest whole-percent shared reserve whose grid charge covers grid_kwh."""
 
-    def charged(level):
+    def charged(level: int) -> float:
         return sum(
             c * max(level - b.soc, 0) / 100 for c, b in zip(capacities, batteries, strict=True)
         )
@@ -220,7 +230,7 @@ def decide(value: PlannerInput) -> PlanResult:
         for c, b in zip(capacities, value.batteries, strict=True)
     )
     prices = {p.starts_at.timestamp(): p.price_ct for p in value.prices}
-    current = value.current_price_ct
+    current = cast(float, value.current_price_ct)
     covered, total, gap = 0.0, 0.0, False
     for row in curve.rows[1:]:
         if covered >= target:
@@ -260,7 +270,7 @@ def decide(value: PlannerInput) -> PlanResult:
         reason = "insufficient_priced_consumption"
     elif avoided <= 0:
         reason = "nonpositive_reference_price"
-    elif advantage + EPSILON < value.minimum_price_advantage_percent:
+    elif cast(float, advantage) + EPSILON < value.minimum_price_advantage_percent:
         reason = "price_advantage_too_low"
     elif net < value.minimum_net_saving_ct:
         reason = "net_saving_too_low"

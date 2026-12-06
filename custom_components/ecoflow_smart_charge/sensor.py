@@ -1,16 +1,20 @@
 """Planning diagnostics; missing inputs remain unknown."""
 
-from datetime import date, timedelta
+from collections.abc import Mapping
+from datetime import date, datetime, timedelta
+from typing import Any, cast
 
 from homeassistant.components.sensor import (
     RestoreSensor,
     SensorDeviceClass,
     SensorEntity,
+    SensorExtraStoredData,
     SensorStateClass,
 )
 from homeassistant.const import EntityCategory
-from homeassistant.core import callback
+from homeassistant.core import Event, HomeAssistant, State, callback
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.event import async_track_state_change_event, async_track_time_interval
 from homeassistant.util import dt as dt_util
 
@@ -44,7 +48,7 @@ KEYS = (
 )
 
 
-def card_sources(hass, data):
+def card_sources(hass: HomeAssistant, data: Mapping[str, Any]) -> dict[str, object]:
     """Entity IDs the dashboard card shows next to the plan; never recorded."""
     devices = dr.async_get(hass)
     device_ids = data.get("battery_devices") or []
@@ -72,7 +76,7 @@ def card_sources(hass, data):
 class PlanSensor(RuntimeEntity, SensorEntity):
     _unrecorded_attributes = frozenset({"batteries", "price_entity", "price_window_entity"})
 
-    def __init__(self, entry, key):
+    def __init__(self, entry: SmartChargeConfigEntry, key: str) -> None:
         super().__init__(entry, key)
         if key.endswith("_kwh") or key == "grid_kwh":
             self._attr_native_unit_of_measurement = "kWh"
@@ -91,14 +95,14 @@ class PlanSensor(RuntimeEntity, SensorEntity):
             self._attr_entity_registry_enabled_default = False
 
     @property
-    def available(self):
+    def available(self) -> bool:
         return (
             self.key in ("status", "reason", "pv_correction", "full_marker_day")
             or self.runtime.reader.input is not None
         )
 
     @property
-    def extra_state_attributes(self):
+    def extra_state_attributes(self) -> dict[str, object] | None:
         if self.key == "status":
             return {
                 **card_sources(self.hass, self.entry.data),
@@ -112,7 +116,7 @@ class PlanSensor(RuntimeEntity, SensorEntity):
         return None
 
     @property
-    def native_value(self):
+    def native_value(self) -> str | float | date | None:
         if self.key == "status":
             return self.runtime.status
         if self.key == "reason":
@@ -145,7 +149,7 @@ class PlanSensor(RuntimeEntity, SensorEntity):
         plan = self.runtime.reader.last_plan
         if self.key == "solar_day":
             return date.fromisoformat(plan.solar_day) if plan and plan.solar_day else None
-        return getattr(plan, self.key, None) if plan else None
+        return cast(str | float | datetime | None, getattr(plan, self.key, None)) if plan else None
 
 
 class PVEnergySensor(RuntimeEntity, RestoreSensor):
@@ -156,18 +160,20 @@ class PVEnergySensor(RuntimeEntity, RestoreSensor):
     _attr_native_unit_of_measurement = "kWh"
     _attr_suggested_display_precision = 3
 
-    def __init__(self, entry):
+    def __init__(self, entry: SmartChargeConfigEntry) -> None:
         super().__init__(entry, OWN_PV_KEY)
-        self.sources = tuple(entry.data["pv_power_entities"])
+        self.sources: tuple[str, ...] = tuple(entry.data["pv_power_entities"])
         self.total = 0.0
-        self.watts = None
-        self.since = None
+        self.watts: float | None = None
+        self.since: datetime | None = None
 
-    async def async_added_to_hass(self):
+    async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
         last = await self.async_get_last_sensor_data()
         try:
-            self.total = finite(float(last.native_value), 0, 1e9)
+            self.total = finite(
+                float(cast(str | float, cast(SensorExtraStoredData, last).native_value)), 0, 1e9
+            )
         except AttributeError, TypeError, ValueError:
             self.total = 0.0
         self._sample()
@@ -177,40 +183,42 @@ class PVEnergySensor(RuntimeEntity, RestoreSensor):
             async_track_time_interval(self.hass, self._update, timedelta(minutes=1))
         )
 
-    def _power(self):
+    def _power(self) -> float | None:
         total = 0.0
         for entity in self.sources:
-            state = self.hass.states.get(entity)
+            state = cast(State, self.hass.states.get(entity))
             try:
-                scale = {"W": 1, "kW": 1000}[state.attributes.get("unit_of_measurement")]
+                scale = {"W": 1, "kW": 1000}[cast(str, state.attributes.get("unit_of_measurement"))]
                 total += finite(float(state.state), 0, 100000) * scale
             except AttributeError, KeyError, TypeError, ValueError:
                 return None
         return total
 
-    def _sample(self):
+    def _sample(self) -> None:
         now = dt_util.utcnow()
-        if self.watts is not None and timedelta(0) < now - self.since <= MAX_GAP:
-            self.total += self.watts * (now - self.since).total_seconds() / 3600000
+        if self.watts is not None and timedelta(0) < now - cast(datetime, self.since) <= MAX_GAP:
+            self.total += self.watts * (now - cast(datetime, self.since)).total_seconds() / 3600000
         # An unavailable source leaves its interval unintegrated rather than guessed.
         self.watts, self.since = self._power(), now
 
     @property
-    def available(self):
+    def available(self) -> bool:
         return self.watts is not None
 
     @callback
-    def _update(self, _event=None):
+    def _update(self, _event: Event[Any] | datetime | None = None) -> None:
         self._sample()
         self.async_write_ha_state()
 
     @property
-    def native_value(self):
+    def native_value(self) -> float:
         return round(self.total, 4)
 
 
-async def async_setup_entry(hass, entry: SmartChargeConfigEntry, async_add_entities):
-    entities = [PlanSensor(entry, key) for key in KEYS]
+async def async_setup_entry(
+    hass: HomeAssistant, entry: SmartChargeConfigEntry, async_add_entities: AddEntitiesCallback
+) -> None:
+    entities: list[SensorEntity] = [PlanSensor(entry, key) for key in KEYS]
     if not entry.data.get("pv_entity") and entry.data.get("pv_power_entities"):
         entities.append(PVEnergySensor(entry))
     async_add_entities(entities)

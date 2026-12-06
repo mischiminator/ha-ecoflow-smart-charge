@@ -10,7 +10,7 @@ from .runtime import SmartChargeConfigEntry
 
 async def async_get_config_entry_diagnostics(
     hass: HomeAssistant, entry: SmartChargeConfigEntry
-) -> dict:
+) -> dict[str, object]:
     runtime = getattr(entry, "runtime_data", None)
     journal = getattr(runtime, "journal", None)
     record = getattr(journal, "record", None)

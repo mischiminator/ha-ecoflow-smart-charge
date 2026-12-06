@@ -1,8 +1,14 @@
 """Live-formula 196 quarter-hour curve; elapsed seconds, local calendar days."""
 
+from __future__ import annotations
+
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from math import sqrt
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from .core import PlannerInput
 
 
 @dataclass(frozen=True)
@@ -26,7 +32,7 @@ def solar_day(now: datetime, below_horizon: bool | None) -> date:
     return now.date() + timedelta(days=1) if below_horizon and now.hour >= 12 else now.date()
 
 
-def build_curve(value) -> SolarCurve:
+def build_curve(value: PlannerInput) -> SolarCurve:
     today = value.now.date()
     tomorrow = today + timedelta(days=1)
     target = solar_day(value.now, value.below_horizon)

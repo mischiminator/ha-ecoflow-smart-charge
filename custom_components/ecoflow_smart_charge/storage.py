@@ -2,17 +2,19 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from copy import deepcopy
 from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, date, datetime
 from math import isfinite
+from typing import Any, Protocol, TypedDict, Unpack, cast, overload
 
 from .planner.core import MAX_BATTERIES
 
 PHASES = {"intent_persisted", "charge_pending", "charging", "restore_pending", "recovery_pending"}
 
 
-def finite(value, low=0, high=100):
+def finite(value: object, low: float = 0, high: float = 100) -> float:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise ValueError("invalid numeric value")  # noqa: TRY004 - one validation error contract
     if not isfinite(value) or not low <= value <= high:
@@ -20,12 +22,33 @@ def finite(value, low=0, high=100):
     return float(value)
 
 
-def iso_day(value):
+def iso_day(value: object) -> str | None:
     if value is not None and (
         not isinstance(value, str) or date.fromisoformat(value).isoformat() != value
     ):
         raise ValueError("invalid day")
     return value
+
+
+class LearningState(TypedDict):
+    ratios: list[float]
+    correction: float
+    probe_day: str | None
+    probe_kwh: float | None
+    learned_day: str | None
+
+
+class JournalChanges(TypedDict, total=False):
+    learning: LearningState
+    full_marker_day: str | None
+
+
+class JournalStore(Protocol):
+    """The HA Store subset used by the validated journal."""
+
+    async def async_load(self) -> dict[str, Any] | None: ...
+
+    async def async_save(self, data: dict[str, Any]) -> None: ...
 
 
 @dataclass(frozen=True)
@@ -38,7 +61,7 @@ class SessionRecord:
     full_marker_day: str | None = None
     # No longer written; kept so journals from older versions still load.
     command_ids: dict[str, str] = field(default_factory=dict)
-    readback: dict[str, dict] = field(default_factory=dict)
+    readback: dict[str, dict[str, Any]] = field(default_factory=dict)
     solar_day: str | None = None
     intent_at: dict[str, str] = field(default_factory=dict)
     restore_started_at: str | None = None
@@ -47,7 +70,15 @@ class SessionRecord:
     charge_targets: dict[str, float] = field(default_factory=dict)
 
 
-def validate_session(raw):
+@overload
+def validate_session(raw: Mapping[str, Any]) -> SessionRecord: ...
+
+
+@overload
+def validate_session(raw: None) -> None: ...
+
+
+def validate_session(raw: Mapping[str, Any] | None) -> SessionRecord | None:
     if raw is None:
         return None
     if not isinstance(raw, dict):
@@ -96,7 +127,7 @@ def validate_session(raw):
     return record
 
 
-def validate_learning(raw):
+def validate_learning(raw: Mapping[str, Any]) -> LearningState:
     if not isinstance(raw, dict) or set(raw) - {
         "ratios",
         "correction",
@@ -105,7 +136,7 @@ def validate_learning(raw):
         "learned_day",
     }:
         raise ValueError("invalid learning state")
-    result = {
+    result: dict[str, Any] = {
         "ratios": [],
         "correction": 1.0,
         "probe_day": None,
@@ -123,21 +154,23 @@ def validate_learning(raw):
         finite(result["probe_kwh"], 0, 1000)
     if (result["probe_day"] is None) != (result["probe_kwh"] is None):
         raise ValueError("incomplete probe")
-    return result
+    return cast(LearningState, result)
 
 
 class PersistentSessionStore:
     """Never commit memory before save. Malformed records remain blocked on disk."""
 
-    def __init__(self, store):
+    def __init__(self, store: JournalStore) -> None:
         self._store = store
-        self.record = None
+        self.record: SessionRecord | None = None
         self.learning = validate_learning({})
-        self.full_marker_day = None
+        self.full_marker_day: str | None = None
         self.blocked = False
-        self._saved = None
+        self._saved: dict[str, Any] | None = None
 
-    def envelope(self, record=None, **changes):
+    def envelope(
+        self, record: SessionRecord | None = None, **changes: Unpack[JournalChanges]
+    ) -> dict[str, Any]:
         return {
             "schema_version": 1,
             "session": asdict(record) if record else None,
@@ -146,7 +179,7 @@ class PersistentSessionStore:
             **changes,
         }
 
-    async def async_load(self):
+    async def async_load(self) -> SessionRecord | None:
         try:
             raw = await self._store.async_load()
             if raw is None:  # No file yet; {} is not treated as safe empty state.
@@ -169,7 +202,7 @@ class PersistentSessionStore:
         self._saved = raw
         return record
 
-    async def _save(self, record, **changes):
+    async def _save(self, record: SessionRecord | None, **changes: Unpack[JournalChanges]) -> None:
         if self.blocked:
             raise ValueError("journal recovery blocked")
         if record is not None:
@@ -184,8 +217,13 @@ class PersistentSessionStore:
             setattr(self, key, deepcopy(value))
 
     async def async_capture_before_command(
-        self, session_id, reserves_before, targets, *, solar_day=None
-    ):
+        self,
+        session_id: str,
+        reserves_before: Mapping[str, float],
+        targets: Mapping[str, float],
+        *,
+        solar_day: str | None = None,
+    ) -> SessionRecord:
         if self.record is not None:
             raise ValueError("existing session")
         record = validate_session(
@@ -203,7 +241,9 @@ class PersistentSessionStore:
         await self._save(record)
         return record
 
-    async def async_update_phase(self, phase, pending_targets=None):
+    async def async_update_phase(
+        self, phase: str, pending_targets: Mapping[str, float] | None = None
+    ) -> None:
         if self.record is None or phase not in PHASES:
             raise ValueError("invalid phase")
         record = replace(
@@ -217,7 +257,7 @@ class PersistentSessionStore:
             record = replace(record, restore_started_at=datetime.now(UTC).isoformat())
         await self._save(record)
 
-    async def async_intent(self, entity, target, phase):
+    async def async_intent(self, entity: str, target: float, phase: str) -> None:
         if self.record is None:
             raise ValueError("no session")
         await self._save(
@@ -230,18 +270,18 @@ class PersistentSessionStore:
             )
         )
 
-    async def async_set_charge_targets(self, targets):
+    async def async_set_charge_targets(self, targets: Mapping[str, float]) -> None:
         if self.record is None:
             raise ValueError("no session")
         await self._save(
             validate_session(asdict(replace(self.record, charge_targets=dict(targets))))
         )
 
-    async def async_set_marker(self, day):
+    async def async_set_marker(self, day: str | None) -> None:
         await self._save(self.record, full_marker_day=iso_day(day))
 
-    async def async_set_learning(self, learning):
+    async def async_set_learning(self, learning: Mapping[str, Any]) -> None:
         await self._save(self.record, learning=validate_learning(learning))
 
-    async def async_clear_after_readback(self):
+    async def async_clear_after_readback(self) -> None:
         await self._save(None)

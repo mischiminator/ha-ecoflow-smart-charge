@@ -32,6 +32,8 @@ jobs:
           python -m pip check
       - name: Offline unit and real Home Assistant tests
         run: python -m pytest --junitxml=pytest-results.xml
+      - name: Strict typing for every integration module
+        run: python -m mypy --strict
       - name: Ruff lint
         run: python -m ruff check .
       - name: Ruff format
