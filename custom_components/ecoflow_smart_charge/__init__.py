@@ -5,7 +5,9 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 import voluptuous as vol
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.service import async_register_admin_service
 
 from .const import DOMAIN, PLATFORMS, STORE_VERSION
 
@@ -21,18 +23,28 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
 
     async def handle(call):
         entry = hass.config_entries.async_get_entry(call.data["config_entry_id"])
-        if entry is None or entry.domain != DOMAIN or getattr(entry, "runtime_data", None) is None:
-            raise ServiceValidationError("configured controller entry is unavailable")
+        if (
+            entry is None
+            or entry.domain != DOMAIN
+            or entry.state is not ConfigEntryState.LOADED
+            or getattr(entry, "runtime_data", None) is None
+        ):
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="controller_unavailable"
+            )
         try:
             await entry.runtime_data.async_recalculate()
         except (ValueError, OSError, RuntimeError) as err:
             raise ServiceValidationError(
-                "controller request rejected: " + type(err).__name__
+                translation_domain=DOMAIN,
+                translation_key="controller_request_rejected",
+                translation_placeholders={"error_type": type(err).__name__},
             ) from err
 
     await _register_card(hass)
     if not hass.services.has_service(DOMAIN, "recalculate"):
-        hass.services.async_register(
+        async_register_admin_service(
+            hass,
             DOMAIN,
             "recalculate",
             handle,
