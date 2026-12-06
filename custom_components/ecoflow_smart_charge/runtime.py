@@ -251,7 +251,8 @@ class Runtime:
 
     async def async_recalculate(self):
         async with self._lock:
-            self.last_error = None
+            if self.last_error in ("device_command_failed", "invalid_command_targets"):
+                self.last_error = None
             gate = await self._gate()
             self.status = self._idle_status()
             if self.mode == "active":
@@ -274,7 +275,8 @@ class Runtime:
 
         merge_settings(self.entry.options, {key: value})
         async with self._lock:
-            self.last_error = None
+            if self.last_error in ("device_command_failed", "invalid_command_targets"):
+                self.last_error = None
             await self._async_apply_current_options()
             try:
                 while True:

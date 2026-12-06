@@ -21,6 +21,8 @@ class RuntimeEntity(Entity):
             identifiers={(DOMAIN, entry.entry_id)},
             name=entry.title,
             entry_type=DeviceEntryType.SERVICE,
+            manufacturer="EcoFlow Smart Charge",
+            model="Virtual charging controller",
         )
         self.key = key
 

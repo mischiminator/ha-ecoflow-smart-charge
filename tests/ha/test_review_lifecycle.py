@@ -72,5 +72,5 @@ async def test_own_pv_sensor_skips_missing_source_without_fabricating_energy(has
     await hass.async_block_till_done()
     registry = er.async_get(hass)
     entity = registry.async_get_entity_id("sensor", DOMAIN, f"{entry.entry_id}_pv_energy")
-    assert float(hass.states.get(entity).state) == 0
+    assert hass.states.get(entity).state == "unavailable"
     assert await hass.config_entries.async_unload(entry.entry_id)

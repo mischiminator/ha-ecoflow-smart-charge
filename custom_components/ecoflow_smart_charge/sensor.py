@@ -76,14 +76,24 @@ class PlanSensor(RuntimeEntity, SensorEntity):
         super().__init__(entry, key)
         if key.endswith("_kwh") or key == "grid_kwh":
             self._attr_native_unit_of_measurement = "kWh"
+            self._attr_device_class = SensorDeviceClass.ENERGY
         elif key.endswith("_ct"):
             self._attr_native_unit_of_measurement = "ct/kWh"
         elif key in ("price_advantage_percent", "target_soc"):
             self._attr_native_unit_of_measurement = "%"
         elif key == "plan_updated":
             self._attr_device_class = SensorDeviceClass.TIMESTAMP
-        if key in ("plan_updated", "profile_samples", "full_marker_day"):
+        if key in ("plan_updated", "profile_samples", "full_marker_day", "avoided_price_ct"):
             self._attr_entity_category = EntityCategory.DIAGNOSTIC
+        if key in ("full_marker_day", "avoided_price_ct"):
+            self._attr_entity_registry_enabled_default = False
+
+    @property
+    def available(self):
+        return (
+            self.key in ("status", "reason", "pv_correction", "full_marker_day")
+            or self.runtime.reader.input is not None
+        )
 
     @property
     def extra_state_attributes(self):
@@ -179,6 +189,10 @@ class PVEnergySensor(RuntimeEntity, RestoreSensor):
             self.total += self.watts * (now - self.since).total_seconds() / 3600000
         # An unavailable source leaves its interval unintegrated rather than guessed.
         self.watts, self.since = self._power(), now
+
+    @property
+    def available(self):
+        return self.watts is not None
 
     @callback
     def _update(self, _event=None):

@@ -1,6 +1,7 @@
 """Bounded settings only; never physical reserve controls."""
 
 from homeassistant.components.number import NumberEntity, NumberMode
+from homeassistant.const import EntityCategory
 
 from .config_flow import SETTINGS
 from .entity import RuntimeEntity
@@ -10,6 +11,7 @@ PARALLEL_UPDATES = 1
 
 
 class SettingNumber(RuntimeEntity, NumberEntity):
+    _attr_entity_category = EntityCategory.CONFIG
     _attr_mode = NumberMode.BOX
 
     def __init__(self, entry, key):

@@ -3,6 +3,7 @@
 from typing import ClassVar
 
 from homeassistant.components.select import SelectEntity
+from homeassistant.const import EntityCategory
 
 from .config_flow import MODES
 from .entity import RuntimeEntity
@@ -13,6 +14,7 @@ PARALLEL_UPDATES = 1
 
 
 class ModeSelect(RuntimeEntity, SelectEntity):
+    _attr_entity_category = EntityCategory.CONFIG
     _attr_options: ClassVar[list[str]] = list(MODES)
 
     @property
@@ -26,6 +28,8 @@ class ModeSelect(RuntimeEntity, SelectEntity):
 
 
 class SettingsSelect(RuntimeEntity, SelectEntity):
+    _attr_entity_category = EntityCategory.CONFIG
+
     def __init__(self, entry, key, choices):
         super().__init__(entry, key)
         self._attr_options = list(choices)

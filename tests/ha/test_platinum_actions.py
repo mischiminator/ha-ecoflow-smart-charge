@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock
 import pytest
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from pytest_homeassistant_custom_component.common import MockConfigEntry
-from test_manager_lifecycle import active_controller as active_controller
+from test_manager_lifecycle import active_controller as active_controller  # noqa: PLC0414 - pytest fixture
 from test_native import mapping
 
 from custom_components.ecoflow_smart_charge.const import DOMAIN
