@@ -265,6 +265,8 @@ class EcoFlowSmartChargeConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 if source_conflict(self.hass, data, exclude_entry_id=entry.entry_id):
                     return self.async_abort(reason="already_configured")
                 # Replace, not merge: an emptied PV field switches to the own PV sensor.
+                if entry.update_listeners:
+                    return self.async_update_and_abort(entry, data=data)
                 return self.async_update_reload_and_abort(entry, data=data)
         homes, _ = await suggestions(self.hass)
         return self.async_show_form(

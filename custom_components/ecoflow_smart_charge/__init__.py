@@ -169,8 +169,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: SmartChargeConfigEntry) 
         ]
     )
 
+    configured_data = dict(entry.data)
+
     async def updated(_hass, _updated_entry):
-        await runtime.async_apply_options()
+        if _updated_entry.data != configured_data:
+            _hass.config_entries.async_schedule_reload(_updated_entry.entry_id)
+        else:
+            await runtime.async_apply_options()
 
     entry.async_on_unload(entry.add_update_listener(updated))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
