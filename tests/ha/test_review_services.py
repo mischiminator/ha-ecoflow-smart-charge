@@ -64,6 +64,23 @@ async def test_internal_automation_can_recalculate(hass, controller):
     controller.runtime_data.async_recalculate.assert_awaited_once()
 
 
+async def test_standard_button_switch_off_and_shadow_actions_work(hass, controller):
+    from homeassistant.helpers import entity_registry as er
+
+    registry = er.async_get(hass)
+    for domain, action, key, extra in (
+        ("button", "press", "recalculate", {}),
+        ("switch", "turn_off", "master", {}),
+        ("select", "select_option", "mode", {"option": "shadow"}),
+    ):
+        entity = registry.async_get_entity_id(domain, DOMAIN, f"{controller.entry_id}_{key}")
+        await hass.services.async_call(
+            domain, action, {"entity_id": entity, **extra}, blocking=True
+        )
+    controller.runtime_data.async_recalculate.assert_awaited_once()
+    assert controller.options["master"] is False and controller.options["mode"] == "shadow"
+
+
 @pytest.mark.parametrize("error", [ValueError, OSError, RuntimeError])
 async def test_controller_errors_are_translated(hass, controller, error):
     controller.runtime_data.async_recalculate.side_effect = error("private source details")

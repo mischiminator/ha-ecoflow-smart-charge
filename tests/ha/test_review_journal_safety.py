@@ -73,7 +73,9 @@ async def test_legacy_journal_without_new_target_bookkeeping_still_loads():
 
 
 @pytest.mark.parametrize("restore", [False, True])
-@pytest.mark.parametrize("invalid", ["extra", "missing", "nonfinite", "out_of_range", "below_original"])
+@pytest.mark.parametrize(
+    "invalid", ["extra", "missing", "nonfinite", "out_of_range", "below_original"]
+)
 async def test_executor_rejects_bad_target_set_before_saving_or_writing(restore, invalid):
     runtime, disk, values, _, calls, _ = await rig()
     await runtime.journal.async_capture_before_command("test", values, dict.fromkeys(values, 70))
