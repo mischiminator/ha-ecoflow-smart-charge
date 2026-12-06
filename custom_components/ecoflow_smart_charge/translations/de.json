@@ -254,6 +254,20 @@
       }
     }
   },
+  "issues": {
+    "journal_blocked": {
+      "title": "Wiederherstellungsjournal benötigt Aufmerksamkeit",
+      "description": "Das Wiederherstellungsjournal von {controller} konnte nicht sicher gelesen werden. Bewahre ein Home-Assistant-Backup und das vorhandene Journal auf. Prüfe den Speicherzugriff und die Integrationsprotokolle. Wende dich mit der Zusammenfassungsdiagnose an den Maintainer, falls die Sperre bleibt. Lösche oder bearbeite das Journal nicht und erzwinge kein Entladen. Die Reserven gelten dadurch nicht als wiederhergestellt."
+    },
+    "shadow_recovery": {
+      "title": "Ausstehende Wiederherstellung ist in Shadow blockiert",
+      "description": "Für {controller} sind ursprüngliche Reserven zur Wiederherstellung gespeichert. Lasse Preisladung erlaubt ausgeschaltet und wechsle den Controller-Modus zu Active, damit die Wiederherstellung fortgesetzt werden kann. Warte vor dem Entfernen auf die Gerätebestätigung und das Ende von Wiederherstellung ausstehend. Shadow sendet keine Reservebefehle."
+    },
+    "source_conflict": {
+      "title": "Akku ist mehreren Controllern zugeordnet",
+      "description": "Die Akku-Auswahl von {controller} überschneidet sich mit einem anderen EcoFlow-Smart-Charge-Eintrag. Lasse neue Preisladungen ausgeschaltet und behebe die doppelte Auswahl nach abgeschlossener Wiederherstellung über Neu konfigurieren. Bewahre alle Journale auf und kontaktiere den Maintainer, falls die Wiederherstellung die Neukonfiguration verhindert."
+    }
+  },
   "exceptions": {
     "controller_action_failed": {
       "message": "Die Controller-Aktion ist fehlgeschlagen. Prüfe die Datenquellen und den Wiederherstellungsstatus vor einem erneuten Versuch."

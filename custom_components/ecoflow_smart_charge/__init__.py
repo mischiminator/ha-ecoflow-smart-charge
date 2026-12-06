@@ -74,6 +74,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: SmartChargeConfigEntry) 
     from homeassistant.helpers.storage import Store
 
     from .config_flow import source_conflict
+    from .issues import async_set_issue, async_update_issues
     from .reader import SourceReader
     from .runtime import Runtime
     from .storage import PersistentSessionStore
@@ -91,7 +92,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: SmartChargeConfigEntry) 
             resolved = {}
         if resolved and any(entry.data.get(k) != v for k, v in resolved.items()):
             data = {**entry.data, **resolved}
-    if source_conflict(hass, data, exclude_entry_id=entry.entry_id):
+    conflict = source_conflict(hass, data, exclude_entry_id=entry.entry_id)
+    async_set_issue(hass, entry, "source_conflict", conflict)
+    if conflict:
         raise ConfigEntryError(translation_domain=DOMAIN, translation_key="source_conflict")
     if data != entry.data:
         hass.config_entries.async_update_entry(entry, data=data)
@@ -127,6 +130,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: SmartChargeConfigEntry) 
     runtime.entry = entry
     runtime.hass = hass
     entry.runtime_data = runtime
+    runtime.cancels.append(runtime.subscribe(lambda: async_update_issues(hass, entry)))
+    async_update_issues(hass, entry)
 
     @callback
     def schedule(_event=None):
@@ -186,3 +191,9 @@ async def async_unload_entry(hass: HomeAssistant, entry: SmartChargeConfigEntry)
         runtime.notify()
         return False
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: SmartChargeConfigEntry) -> None:
+    from .issues import async_remove_issues
+
+    async_remove_issues(hass, entry)

@@ -254,6 +254,20 @@
       }
     }
   },
+  "issues": {
+    "journal_blocked": {
+      "title": "Recovery journal needs attention",
+      "description": "The recovery journal for {controller} could not be read safely. Keep a Home Assistant backup and the existing journal. Check storage availability and the integration logs, then contact the maintainer with summary diagnostics if it remains blocked. Do not delete or edit the journal, force-unload the controller, or assume reserves have been restored."
+    },
+    "shadow_recovery": {
+      "title": "Pending recovery cannot finish in Shadow",
+      "description": "{controller} has saved reserves awaiting recovery. Keep Price charging enabled off and switch Controller mode to Active so restoration can finish. Wait for device confirmation and Recovery pending to clear before removing the integration. Shadow never sends reserve commands."
+    },
+    "source_conflict": {
+      "title": "Battery selected by more than one controller",
+      "description": "{controller} overlaps another EcoFlow Smart Charge entry. Keep new price charging off and resolve the duplicate battery selection through Reconfigure after pending recovery has completed. Preserve all recovery journals and contact the maintainer if recovery prevents reconfiguration."
+    }
+  },
   "exceptions": {
     "controller_action_failed": {
       "message": "The controller action failed. Check source availability and recovery status before retrying."
