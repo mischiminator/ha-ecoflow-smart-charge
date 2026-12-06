@@ -52,6 +52,7 @@ class Runtime:
         self.listeners = set()
         self.last_error = None
         self.applied_options = {}
+        self.version: str | None = None
 
     def subscribe(self, callback):
         self.listeners.add(callback)

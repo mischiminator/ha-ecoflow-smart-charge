@@ -1,6 +1,6 @@
 """Planning diagnostics; missing inputs remain unknown."""
 
-from datetime import timedelta
+from datetime import date, timedelta
 
 from homeassistant.components.sensor import (
     RestoreSensor,
@@ -83,6 +83,8 @@ class PlanSensor(RuntimeEntity, SensorEntity):
             self._attr_native_unit_of_measurement = "%"
         elif key == "plan_updated":
             self._attr_device_class = SensorDeviceClass.TIMESTAMP
+        elif key in ("solar_day", "full_marker_day"):
+            self._attr_device_class = SensorDeviceClass.DATE
         if key in ("plan_updated", "profile_samples", "full_marker_day", "avoided_price_ct"):
             self._attr_entity_category = EntityCategory.DIAGNOSTIC
         if key in ("full_marker_day", "avoided_price_ct"):
@@ -118,7 +120,8 @@ class PlanSensor(RuntimeEntity, SensorEntity):
         if self.key == "pv_correction":
             return self.runtime.journal.learning["correction"]
         if self.key == "full_marker_day":
-            return self.runtime.journal.full_marker_day
+            marker = self.runtime.journal.full_marker_day
+            return date.fromisoformat(marker) if marker else None
         inp = self.runtime.reader.input
         if self.key == "plan_updated":
             # The planning quarter hour, not every refresh: a per-second stamp floods the
@@ -140,6 +143,8 @@ class PlanSensor(RuntimeEntity, SensorEntity):
             )
             return forecast * inp.pv_correction
         plan = self.runtime.reader.last_plan
+        if self.key == "solar_day":
+            return date.fromisoformat(plan.solar_day) if plan and plan.solar_day else None
         return getattr(plan, self.key, None) if plan else None
 
 

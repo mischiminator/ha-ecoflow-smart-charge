@@ -72,6 +72,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: SmartChargeConfigEntry) 
     from homeassistant.exceptions import ConfigEntryError
     from homeassistant.helpers.event import async_track_state_change_event, async_track_time_change
     from homeassistant.helpers.storage import Store
+    from homeassistant.loader import async_get_loaded_integration
 
     from .config_flow import source_conflict
     from .issues import async_set_issue, async_update_issues
@@ -126,6 +127,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: SmartChargeConfigEntry) 
         leader=leader,
     )
     runtime.reader = reader
+    version = async_get_loaded_integration(hass, DOMAIN).version
+    runtime.version = str(version) if version is not None else None
     runtime.applied_options = dict(entry.options)
     runtime.entry = entry
     runtime.hass = hass

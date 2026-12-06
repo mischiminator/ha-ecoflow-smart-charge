@@ -1,6 +1,7 @@
 """Unavailable sources never look live; local safety controls remain usable."""
 
 import logging
+from datetime import date
 from types import SimpleNamespace
 
 from homeassistant.components.sensor import SensorDeviceClass
@@ -21,6 +22,7 @@ def entry_with_no_plan():
         reader=SimpleNamespace(input=None),
         journal=SimpleNamespace(full_marker_day=None, learning={"correction": 1}),
         mode="shadow",
+        version="1.1.1",
     )
     return entry
 
@@ -66,6 +68,17 @@ def test_entity_metadata_distinguishes_configuration_and_diagnostics():
     assert PlanSensor(entry, "pv_correction").entity_registry_enabled_default is True
     assert MasterSwitch(entry, "master").device_info["manufacturer"]
     assert MasterSwitch(entry, "master").device_info["model"]
+
+
+def test_solar_day_entities_use_native_dates():
+    entry = entry_with_no_plan()
+    entry.runtime_data.journal.full_marker_day = "2026-01-04"
+    entry.runtime_data.reader.last_plan = SimpleNamespace(solar_day="2026-01-05")
+    marker = PlanSensor(entry, "full_marker_day")
+    solar = PlanSensor(entry, "solar_day")
+    assert marker.device_class is solar.device_class is SensorDeviceClass.DATE
+    assert marker.native_value == date(2026, 1, 4)
+    assert solar.native_value == date(2026, 1, 5)
 
 
 async def test_source_loss_and_recovery_are_logged_once(hass, active_controller, caplog):

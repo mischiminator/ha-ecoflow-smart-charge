@@ -37,7 +37,10 @@ async def test_all_native_entities_connect_complete_translation_inventory(hass):
             assert key in locale[entity.domain], (entity.domain, key)
             assert locale[entity.domain][key]["name"]
         assert entity.translation_key == key, (entity.domain, key)
-        assert hass.states.get(entity.entity_id) is not None
+        if key in ("avoided_price_ct", "full_marker_day"):
+            assert entity.disabled_by is er.RegistryEntryDisabler.INTEGRATION
+        else:
+            assert hass.states.get(entity.entity_id) is not None
     assert await hass.config_entries.async_unload(entry.entry_id)
 
 

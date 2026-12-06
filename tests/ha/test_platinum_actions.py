@@ -20,7 +20,9 @@ async def controller(hass, enable_custom_integrations):
     assert await hass.config_entries.async_unload(entry.entry_id)
 
 
-@pytest.mark.parametrize("error", [ValueError, TypeError, OSError, RuntimeError, HomeAssistantError])
+@pytest.mark.parametrize(
+    "error", [ValueError, TypeError, OSError, RuntimeError, HomeAssistantError]
+)
 async def test_user_action_errors_have_correct_translated_exception_class(controller, error):
     runtime = controller.runtime_data
     operation = AsyncMock(side_effect=error("private backend detail"))
@@ -70,7 +72,9 @@ async def test_real_transport_failure_reaches_button_but_keeps_recovery_journal(
     originals = dict(runtime.journal.record.reserves_before)
     runtime._write = AsyncMock(side_effect=HomeAssistantError("synthetic transport failure"))
     freezer.tick(31)
-    button = er.async_get(hass).async_get_entity_id("button", DOMAIN, f"{entry.entry_id}_recalculate")
+    button = er.async_get(hass).async_get_entity_id(
+        "button", DOMAIN, f"{entry.entry_id}_recalculate"
+    )
     with pytest.raises(HomeAssistantError) as raised:
         await hass.services.async_call("button", "press", {"entity_id": button}, blocking=True)
     assert raised.value.translation_key == "device_command_failed"

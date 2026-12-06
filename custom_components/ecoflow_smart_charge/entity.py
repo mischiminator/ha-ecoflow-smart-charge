@@ -23,6 +23,7 @@ class RuntimeEntity(Entity):
             entry_type=DeviceEntryType.SERVICE,
             manufacturer="EcoFlow Smart Charge",
             model="Virtual charging controller",
+            sw_version=self.runtime.version,
         )
         self.key = key
 
