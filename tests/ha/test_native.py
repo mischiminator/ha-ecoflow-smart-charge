@@ -115,7 +115,6 @@ def selection(hass, *, pv="sensor.pv_riemann", prefix="BAT", batteries=3, models
                 hass.states.async_set(entity, value, {"unit_of_measurement": unit})
     hass.states.async_set("sun.sun", "above_horizon", {"next_setting": "2026-10-15T20:00:00+00:00"})
     result = {
-        "name": "Synthetic controller",
         "battery_devices": batteries,
         "meter_device": meter,
         "forecast_entry": providers["forecast_solar"].entry_id,

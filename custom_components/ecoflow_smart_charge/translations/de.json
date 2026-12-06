@@ -6,7 +6,6 @@
         "title": "EcoFlow Smart Charge",
         "description": "EcoFlow-Geräte und Anbieter-Einträge auswählen; alle Entitäten werden automatisch gefunden. Keine Cloud-Zugangsdaten. Neue Einträge starten im Shadow-Modus.",
         "data": {
-          "name": "Name",
           "battery_devices": "EcoFlow-Akkus (einer oder mehrere)",
           "meter_device": "EcoFlow Smart Meter (Netz-Saldo)",
           "forecast_entry": "Forecast.Solar-Eintrag",
@@ -15,7 +14,6 @@
           "tariff_key": "Tibber-Haushalt"
         },
         "data_description": {
-          "name": "Anzeigename dieser Steuerung, hilfreich bei mehreren getrennten Akkusystemen.",
           "battery_devices": "Einen bis zehn Akkus desselben EcoFlow-Systems auswählen. Ihre physische Reserve ist synchronisiert; jeder Akku darf nur einer Steuerung gehören.",
           "meter_device": "Den EcoFlow Smart Meter auswählen, der die Netto-Netzenergie dieses Haushalts für das Verbrauchsprofil misst.",
           "forecast_entry": "Die Forecast.Solar-Anlage auswählen, die für dieses System die gesamte und verbleibende Energieprognose für heute sowie die Prognose für morgen liefert.",
@@ -28,7 +26,6 @@
         "title": "Quellen neu zuordnen",
         "description": "Nur ohne offene Sitzung.",
         "data": {
-          "name": "Name",
           "battery_devices": "EcoFlow-Akkus (einer oder mehrere)",
           "meter_device": "EcoFlow Smart Meter (Netz-Saldo)",
           "forecast_entry": "Forecast.Solar-Eintrag",
@@ -37,7 +34,6 @@
           "tariff_key": "Tibber-Haushalt"
         },
         "data_description": {
-          "name": "Anzeigename dieser Steuerung, hilfreich bei mehreren getrennten Akkusystemen.",
           "battery_devices": "Einen bis zehn Akkus desselben EcoFlow-Systems auswählen. Ihre physische Reserve ist synchronisiert; jeder Akku darf nur einer Steuerung gehören.",
           "meter_device": "Den EcoFlow Smart Meter auswählen, der die Netto-Netzenergie dieses Haushalts für das Verbrauchsprofil misst.",
           "forecast_entry": "Die Forecast.Solar-Anlage auswählen, die für dieses System die gesamte und verbleibende Energieprognose für heute sowie die Prognose für morgen liefert.",
@@ -254,7 +250,30 @@
       }
     }
   },
+  "issues": {
+    "journal_blocked": {
+      "title": "Wiederherstellungsjournal benötigt Aufmerksamkeit",
+      "description": "Das Wiederherstellungsjournal von {controller} konnte nicht sicher gelesen werden. Bewahre ein Home-Assistant-Backup und das vorhandene Journal auf. Prüfe den Speicherzugriff und die Integrationsprotokolle. Wende dich mit der Zusammenfassungsdiagnose an den Maintainer, falls die Sperre bleibt. Lösche oder bearbeite das Journal nicht und erzwinge kein Entladen. Die Reserven gelten dadurch nicht als wiederhergestellt."
+    },
+    "shadow_recovery": {
+      "title": "Ausstehende Wiederherstellung ist in Shadow blockiert",
+      "description": "Für {controller} sind ursprüngliche Reserven zur Wiederherstellung gespeichert. Lasse Preisladung erlaubt ausgeschaltet und wechsle den Controller-Modus zu Active, damit die Wiederherstellung fortgesetzt werden kann. Warte vor dem Entfernen auf die Gerätebestätigung und das Ende von Wiederherstellung ausstehend. Shadow sendet keine Reservebefehle."
+    },
+    "source_conflict": {
+      "title": "Akku ist mehreren Controllern zugeordnet",
+      "description": "Die Akku-Auswahl von {controller} überschneidet sich mit einem anderen EcoFlow-Smart-Charge-Eintrag. Lasse neue Preisladungen ausgeschaltet und behebe die doppelte Auswahl nach abgeschlossener Wiederherstellung über Neu konfigurieren. Bewahre alle Journale auf und kontaktiere den Maintainer, falls die Wiederherstellung die Neukonfiguration verhindert."
+    }
+  },
   "exceptions": {
+    "controller_action_failed": {
+      "message": "Die Controller-Aktion ist fehlgeschlagen. Prüfe die Datenquellen und den Wiederherstellungsstatus vor einem erneuten Versuch."
+    },
+    "device_command_failed": {
+      "message": "Ein Reservebefehl ist fehlgeschlagen. Der Wiederherstellungsstatus wurde beibehalten. Prüfe die Akkus und die EcoFlow-Verbindung."
+    },
+    "invalid_command_targets": {
+      "message": "Die angeforderten Reservezielwerte passen nicht zu den gespeicherten sicheren Akkueinstellungen. Prüfe den Wiederherstellungsstatus."
+    },
     "source_conflict": {
       "message": "Diese Akkus oder Reservesteuerungen sind bereits einem anderen EcoFlow-Smart-Charge-Eintrag zugeordnet. Behebe die überlappende Auswahl, bevor dieser Controller geladen wird. Bewahre ein vorhandenes Wiederherstellungsjournal auf."
     },

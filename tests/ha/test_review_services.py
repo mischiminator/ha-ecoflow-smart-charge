@@ -4,7 +4,12 @@ from unittest.mock import AsyncMock
 
 import pytest
 from homeassistant.core import Context
-from homeassistant.exceptions import ServiceValidationError, Unauthorized, UnknownUser
+from homeassistant.exceptions import (
+    HomeAssistantError,
+    ServiceValidationError,
+    Unauthorized,
+    UnknownUser,
+)
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 from test_native import mapping
 
@@ -84,13 +89,18 @@ async def test_standard_button_switch_off_and_shadow_actions_work(hass, controll
 @pytest.mark.parametrize("error", [ValueError, OSError, RuntimeError])
 async def test_controller_errors_are_translated(hass, controller, error):
     controller.runtime_data.async_recalculate.side_effect = error("private source details")
-    with pytest.raises(ServiceValidationError) as raised:
+    expected = ServiceValidationError if error is ValueError else HomeAssistantError
+    with pytest.raises(expected) as raised:
         await hass.services.async_call(
             DOMAIN, "recalculate", {"config_entry_id": controller.entry_id}, blocking=True
         )
     assert raised.value.translation_domain == DOMAIN
-    assert raised.value.translation_key == "controller_request_rejected"
-    assert raised.value.translation_placeholders == {"error_type": error.__name__}
+    assert type(raised.value) is expected
+    if error is ValueError:
+        assert raised.value.translation_key == "controller_request_rejected"
+        assert raised.value.translation_placeholders == {"error_type": error.__name__}
+    else:
+        assert raised.value.translation_key == "controller_action_failed"
     assert "private source details" not in str(raised.value)
 
 

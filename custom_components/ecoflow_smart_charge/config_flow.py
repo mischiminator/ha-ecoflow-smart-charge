@@ -3,14 +3,18 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Mapping, Sequence
+from typing import TYPE_CHECKING, Any, cast
 
 import voluptuous as vol
 from homeassistant import config_entries
-from homeassistant.core import callback
+from homeassistant.config_entries import ConfigFlowResult
+from homeassistant.core import HomeAssistant, State, callback
 from homeassistant.helpers import selector
 
 from .const import DOMAIN
 from .planner.core import MAX_BATTERIES
+from .runtime import SmartChargeConfigEntry
 from .settings import (
     CHARGING_POLICIES,
     NEW_ENTRY_OPTIONS,
@@ -19,6 +23,11 @@ from .settings import (
     effective_settings,
     merge_settings,
 )
+
+if TYPE_CHECKING:
+    # HA accepts legacy voluptuous schemas; current annotations name probatio schemas.
+    from probatio import Schema as HASchema
+
 
 SINGLES = (
     "grid_energy_entity",
@@ -39,7 +48,6 @@ TRIPLES = (
 )
 # What the user picks; everything in SINGLES/TRIPLES is resolved from it.
 FIELDS = (
-    "name",
     "battery_devices",
     "meter_device",
     "forecast_entry",
@@ -50,7 +58,9 @@ FIELDS = (
 MODES = ("shadow", "active")
 
 
-def source_conflict(hass, data, exclude_entry_id=None) -> bool:
+def source_conflict(
+    hass: HomeAssistant, data: Mapping[str, Any], exclude_entry_id: str | None = None
+) -> bool:
     """Check stable battery ownership, with reserve IDs for legacy entries."""
     devices = set(data.get("battery_devices", []))
     reserves = set(data.get("reserve_entities", []))
@@ -64,7 +74,7 @@ def source_conflict(hass, data, exclude_entry_id=None) -> bool:
     )
 
 
-def validate_settings(values):
+def validate_settings(values: Mapping[str, Any]) -> dict[str, Any]:
     for key, (_, lo, hi) in SETTINGS.items():
         if key in values:
             value = values[key]
@@ -87,7 +97,7 @@ def validate_settings(values):
     return dict(values)
 
 
-def validate_mapping(hass, data):
+def validate_mapping(hass: HomeAssistant, data: Mapping[str, Any]) -> str | None:
     """States and units of a mapping resolve() built; counts and domains are already right."""
     try:
         if not data["tariff_key"].strip():
@@ -115,16 +125,21 @@ def validate_mapping(hass, data):
                 "forecast_tomorrow_entity",
             )
         ]:
-            if hass.states.get(entity).attributes.get("unit_of_measurement") not in ("Wh", "kWh"):
+            if cast(State, hass.states.get(entity)).attributes.get("unit_of_measurement") not in (
+                "Wh",
+                "kWh",
+            ):
                 return "unit_invalid"
         for entity in data["soc_entities"] + data["reserve_entities"]:
-            state = hass.states.get(entity)
+            state = cast(State, hass.states.get(entity))
             if (
                 state.attributes.get("unit_of_measurement") != "%"
                 or not 0 <= float(state.state) <= 100
             ):
                 return "unit_invalid"
-        if hass.states.get(data["price_entity"]).attributes.get("unit_of_measurement") not in (
+        if cast(State, hass.states.get(data["price_entity"])).attributes.get(
+            "unit_of_measurement"
+        ) not in (
             "EUR/kWh",
             "ct/kWh",
         ):
@@ -134,7 +149,9 @@ def validate_mapping(hass, data):
     return None
 
 
-def resolve_selection(hass, user_input):
+def resolve_selection(
+    hass: HomeAssistant, user_input: Mapping[str, Any]
+) -> tuple[dict[str, Any] | None, str | None]:
     """Selection plus resolved entity mapping, or a form error."""
     from .sources import SourceMissing, resolve
 
@@ -149,21 +166,21 @@ def resolve_selection(hass, user_input):
     return data, validate_mapping(hass, data)
 
 
-async def tibber_homes(hass):
+async def tibber_homes(hass: HomeAssistant) -> list[str]:
     try:
         response = await hass.services.async_call(
             "tibber", "get_prices", {}, blocking=True, return_response=True
         )
-        return sorted(response["prices"])
+        return sorted(cast(Mapping[str, Any], response)["prices"])
     except Exception:  # noqa: BLE001 - only a suggestion source, the field stays editable
         return []
 
 
-def _only(values):
+def _only(values: Sequence[str]) -> str | None:
     return values[0] if len(values) == 1 else None
 
 
-async def suggestions(hass):
+async def suggestions(hass: HomeAssistant) -> tuple[list[str], dict[str, Any]]:
     from .sources import (
         BATTERY,
         FORECAST_SOLAR,
@@ -187,50 +204,53 @@ async def suggestions(hass):
     return homes, {k: v for k, v in values.items() if v}
 
 
-def mapping_schema(homes=()):
+def mapping_schema(homes: Sequence[str] = ()) -> HASchema:
     from .sources import ECOFLOW, FORECAST_SOLAR, TIBBER_PRICES
 
-    def device(multiple=False):
+    def device(multiple: bool = False) -> selector.DeviceSelector:
         return selector.DeviceSelector(
             selector.DeviceSelectorConfig(integration=ECOFLOW, multiple=multiple)
         )
 
-    def entry(integration):
+    def entry(integration: str) -> selector.ConfigEntrySelector:
         return selector.ConfigEntrySelector(
             selector.ConfigEntrySelectorConfig(integration=integration)
         )
 
-    return vol.Schema(
-        {
-            vol.Required("name", default="EcoFlow Smart Charge"): str,
-            vol.Required("battery_devices"): device(multiple=True),
-            vol.Required("meter_device"): device(),
-            vol.Required("forecast_entry"): entry(FORECAST_SOLAR),
-            vol.Required("prices_entry"): entry(TIBBER_PRICES),
-            vol.Optional("pv_entity"): selector.EntitySelector(
-                selector.EntitySelectorConfig(domain="sensor", device_class="energy")
-            ),
-            vol.Required("tariff_key"): selector.SelectSelector(
-                selector.SelectSelectorConfig(options=list(homes), custom_value=True)
-            ),
-        }
+    return cast(
+        "HASchema",
+        vol.Schema(
+            {
+                vol.Required("battery_devices"): device(multiple=True),
+                vol.Required("meter_device"): device(),
+                vol.Required("forecast_entry"): entry(FORECAST_SOLAR),
+                vol.Required("prices_entry"): entry(TIBBER_PRICES),
+                vol.Optional("pv_entity"): selector.EntitySelector(
+                    selector.EntitySelectorConfig(domain="sensor", device_class="energy")
+                ),
+                vol.Required("tariff_key"): selector.SelectSelector(
+                    selector.SelectSelectorConfig(options=list(homes), custom_value=True)
+                ),
+            }
+        ),
     )
 
 
 class EcoFlowSmartChargeConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     VERSION = 1
 
-    async def async_step_user(self, user_input=None):
+    async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         errors = {}
         if user_input is not None:
             data, error = resolve_selection(self.hass, user_input)
             if error:
                 errors["base"] = error
             else:
+                data = cast(dict[str, Any], data)
                 if source_conflict(self.hass, data):
                     return self.async_abort(reason="already_configured")
                 return self.async_create_entry(
-                    title=data["name"], data=data, options=NEW_ENTRY_OPTIONS
+                    title="EcoFlow Smart Charge", data=data, options=NEW_ENTRY_OPTIONS
                 )
         homes, suggested = await suggestions(self.hass)
         return self.async_show_form(
@@ -241,8 +261,10 @@ class EcoFlowSmartChargeConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             errors=errors,
         )
 
-    async def async_step_reconfigure(self, user_input=None):
-        entry = self._get_reconfigure_entry()
+    async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        entry = cast(SmartChargeConfigEntry, self._get_reconfigure_entry())
         journal = getattr(getattr(entry, "runtime_data", None), "journal", None)
         if journal is None:
             from homeassistant.helpers.storage import Store
@@ -262,8 +284,11 @@ class EcoFlowSmartChargeConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             if error:
                 errors["base"] = error
             else:
+                data = cast(dict[str, Any], data)
                 if source_conflict(self.hass, data, exclude_entry_id=entry.entry_id):
                     return self.async_abort(reason="already_configured")
+                if "name" in entry.data:
+                    data["name"] = entry.data["name"]
                 # Replace, not merge: an emptied PV field switches to the own PV sensor.
                 if entry.update_listeners:
                     return self.async_update_and_abort(entry, data=data)
@@ -279,12 +304,18 @@ class EcoFlowSmartChargeConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
     @staticmethod
     @callback
-    def async_get_options_flow(config_entry):
+    def async_get_options_flow(
+        config_entry: SmartChargeConfigEntry,
+    ) -> EcoFlowSmartChargeOptionsFlow:
         return EcoFlowSmartChargeOptionsFlow()
 
 
 class EcoFlowSmartChargeOptionsFlow(config_entries.OptionsFlow):
-    async def async_step_init(self, user_input=None):
+    @property
+    def config_entry(self) -> SmartChargeConfigEntry:
+        return cast(SmartChargeConfigEntry, super().config_entry)
+
+    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         errors = {}
         if user_input is not None:
             try:
@@ -298,21 +329,26 @@ class EcoFlowSmartChargeOptionsFlow(config_entries.OptionsFlow):
         current = effective_settings(self.config_entry.options)
         return self.async_show_form(
             step_id="init",
-            data_schema=vol.Schema(
-                {
-                    vol.Required(
-                        "settings_mode", default=current["settings_mode"]
-                    ): selector.SelectSelector(
-                        selector.SelectSelectorConfig(
-                            options=list(SETTINGS_MODES), translation_key="settings_mode"
-                        )
-                    ),
-                }
+            data_schema=cast(
+                "HASchema",
+                vol.Schema(
+                    {
+                        vol.Required(
+                            "settings_mode", default=current["settings_mode"]
+                        ): selector.SelectSelector(
+                            selector.SelectSelectorConfig(
+                                options=list(SETTINGS_MODES), translation_key="settings_mode"
+                            )
+                        ),
+                    }
+                ),
             ),
             errors=errors,
         )
 
-    async def async_step_settings(self, user_input=None):
+    async def async_step_settings(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
         errors = {}
         simple = self._settings_mode == "simple"
         allowed = set() if simple else set(SETTINGS)
@@ -333,8 +369,11 @@ class EcoFlowSmartChargeOptionsFlow(config_entries.OptionsFlow):
                 return self.async_create_entry(title="", data=options)
             except ValueError as err:
                 errors["base"] = str(err)
-        current = {**{key: spec[0] for key, spec in SETTINGS.items()}, **self.config_entry.options}
-        schema = {
+        current: dict[str, Any] = {
+            **{key: spec[0] for key, spec in SETTINGS.items()},
+            **self.config_entry.options,
+        }
+        schema: dict[vol.Marker, Any] = {
             vol.Optional("master", default=current.get("master", False)): bool,
             vol.Optional("mode", default=current.get("mode", "shadow")): vol.In(MODES),
         }
@@ -352,5 +391,5 @@ class EcoFlowSmartChargeOptionsFlow(config_entries.OptionsFlow):
                     vol.Coerce(float), vol.Range(min=lo, max=hi)
                 )
         return self.async_show_form(
-            step_id="settings", data_schema=vol.Schema(schema), errors=errors
+            step_id="settings", data_schema=cast("HASchema", vol.Schema(schema)), errors=errors
         )

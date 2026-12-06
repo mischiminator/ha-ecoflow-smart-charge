@@ -208,6 +208,12 @@ Configuration changes and software updates are different: saving settings does n
 5. On Home Assistant 2026.11 and newer, open the repository in **Settings → Marketplace** and choose **⋮ → Uninstall**. On a supported 2026.10 installation, uninstall the repository through HACS instead. Restart Home Assistant to finish unloading the removed integration; follow its repair/restart prompt.
 6. Remove EcoFlow Smart Charge cards from dashboards and update automations/scripts that refer to its entities or domain action. The bundled card needs no separate uninstall. If you manually added a dashboard resource, remove that resource too.
 
+## Reference and support
+
+See [configuration, entities, supported devices, examples and troubleshooting](docs/usage.md) for the complete reference. Recovery problems that need manual attention appear under **Settings → System → Repairs**. Plan/PV sensors become unavailable when their required sources cannot be read; configuration and safety controls remain usable. The full-charge marker and avoided-price diagnostic are disabled by default on new installations; existing registry choices are preserved.
+
+The [54-rule Quality Scale assessment](docs/quality-scale.md) records evidence and rule-specific exceptions through Platinum. This is an unofficial comparison for a custom integration, not an awarded Home Assistant tier.
+
 ## Development
 
 ```bash
@@ -215,6 +221,7 @@ uv venv --python 3.14.7 .venv
 uv pip sync --python .venv/bin/python --require-hashes requirements-test.lock
 uv pip install --python .venv/bin/python -r requirements-lint.txt
 .venv/bin/python -m pytest -q
+.venv/bin/python -m mypy --strict
 .venv/bin/python -m ruff check .
 .venv/bin/python -m ruff format --check .
 node --check custom_components/ecoflow_smart_charge/frontend/ecoflow-smart-charge-card.js

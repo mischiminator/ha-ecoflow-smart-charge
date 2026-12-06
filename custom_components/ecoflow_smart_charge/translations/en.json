@@ -6,7 +6,6 @@
         "title": "EcoFlow Smart Charge",
         "description": "Select the EcoFlow devices and the provider entries; all entities are found automatically. No cloud credentials. New entries start in shadow mode.",
         "data": {
-          "name": "Name",
           "battery_devices": "EcoFlow batteries (1 or more)",
           "meter_device": "EcoFlow Smart Meter (net grid energy)",
           "forecast_entry": "Forecast.Solar entry",
@@ -15,7 +14,6 @@
           "tariff_key": "Tibber home"
         },
         "data_description": {
-          "name": "A display name for this controller, useful when you have separate battery systems.",
           "battery_devices": "Select one to ten batteries from the same EcoFlow system. Their physical reserve is synchronized; each battery can belong to only one controller.",
           "meter_device": "Select the EcoFlow Smart Meter measuring this household’s net grid energy for the consumption profile.",
           "forecast_entry": "Select the Forecast.Solar installation providing today’s total and remaining energy forecast and tomorrow’s forecast for this system.",
@@ -28,7 +26,6 @@
         "title": "Reconfigure sources",
         "description": "Only without a pending session.",
         "data": {
-          "name": "Name",
           "battery_devices": "EcoFlow batteries (1 or more)",
           "meter_device": "EcoFlow Smart Meter (net grid energy)",
           "forecast_entry": "Forecast.Solar entry",
@@ -37,7 +34,6 @@
           "tariff_key": "Tibber home"
         },
         "data_description": {
-          "name": "A display name for this controller, useful when you have separate battery systems.",
           "battery_devices": "Select one to ten batteries from the same EcoFlow system. Their physical reserve is synchronized; each battery can belong to only one controller.",
           "meter_device": "Select the EcoFlow Smart Meter measuring this household’s net grid energy for the consumption profile.",
           "forecast_entry": "Select the Forecast.Solar installation providing today’s total and remaining energy forecast and tomorrow’s forecast for this system.",
@@ -254,7 +250,30 @@
       }
     }
   },
+  "issues": {
+    "journal_blocked": {
+      "title": "Recovery journal needs attention",
+      "description": "The recovery journal for {controller} could not be read safely. Keep a Home Assistant backup and the existing journal. Check storage availability and the integration logs, then contact the maintainer with summary diagnostics if it remains blocked. Do not delete or edit the journal, force-unload the controller, or assume reserves have been restored."
+    },
+    "shadow_recovery": {
+      "title": "Pending recovery cannot finish in Shadow",
+      "description": "{controller} has saved reserves awaiting recovery. Keep Price charging enabled off and switch Controller mode to Active so restoration can finish. Wait for device confirmation and Recovery pending to clear before removing the integration. Shadow never sends reserve commands."
+    },
+    "source_conflict": {
+      "title": "Battery selected by more than one controller",
+      "description": "{controller} overlaps another EcoFlow Smart Charge entry. Keep new price charging off and resolve the duplicate battery selection through Reconfigure after pending recovery has completed. Preserve all recovery journals and contact the maintainer if recovery prevents reconfiguration."
+    }
+  },
   "exceptions": {
+    "controller_action_failed": {
+      "message": "The controller action failed. Check source availability and recovery status before retrying."
+    },
+    "device_command_failed": {
+      "message": "A reserve command failed. Recovery state has been retained; check the batteries and EcoFlow connection before retrying."
+    },
+    "invalid_command_targets": {
+      "message": "The requested reserve targets do not match the saved safe battery settings. Check the controller recovery status."
+    },
     "source_conflict": {
       "message": "These batteries or reserve controls are already assigned to another EcoFlow Smart Charge entry. Resolve the overlapping selection before loading this controller; keep any pending recovery journal."
     },

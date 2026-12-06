@@ -1,0 +1,45 @@
+{
+  "entity": {
+    "sensor": {
+      "status": {"default": "mdi:battery-clock-outline", "state": {"recovery_pending": "mdi:backup-restore", "recovery_blocked": "mdi:alert-circle-outline"}},
+      "reason": {"default": "mdi:information-outline"},
+      "target_soc": {"default": "mdi:battery-charging"},
+      "avoided_price_ct": {"default": "mdi:currency-eur"},
+      "net_saving_ct": {"default": "mdi:cash-check"},
+      "price_advantage_percent": {"default": "mdi:percent"},
+      "pv_correction": {"default": "mdi:white-balance-sunny"},
+      "full_marker_day": {"default": "mdi:calendar-check"},
+      "solar_day": {"default": "mdi:weather-sunny"},
+      "profile_samples": {"default": "mdi:chart-bar"}
+    },
+    "binary_sensor": {
+      "shadow_active": {"default": "mdi:eye-outline"},
+      "recovery_pending": {"default": "mdi:backup-restore"},
+      "session_active": {"default": "mdi:battery-charging"},
+      "sources_valid": {"default": "mdi:check-network-outline"},
+      "permission": {"default": "mdi:shield-check-outline"}
+    },
+    "number": {
+      "minimum_price_advantage": {"default": "mdi:percent"},
+      "charge_ceiling_ct": {"default": "mdi:currency-eur"},
+      "minimum_net_saving_ct": {"default": "mdi:cash-check"},
+      "efficiency": {"default": "mdi:percent"},
+      "wear_cost_ct": {"default": "mdi:battery-heart-outline"},
+      "capacity_kwh": {"default": "mdi:battery-high"}
+    },
+    "select": {
+      "mode": {"default": "mdi:toggle-switch-outline"},
+      "settings_mode": {"default": "mdi:tune"},
+      "charging_policy": {"default": "mdi:leaf"}
+    },
+    "switch": {
+      "master": {"default": "mdi:battery-charging-outline", "state": {"off": "mdi:battery-outline"}}
+    },
+    "button": {
+      "recalculate": {"default": "mdi:calculator-variant"}
+    }
+  },
+  "services": {
+    "recalculate": {"service": "mdi:calculator-variant"}
+  }
+}

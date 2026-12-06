@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+from typing import Any, cast
+
+from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
@@ -45,7 +49,7 @@ MODEL_CAPACITY_KWH = (
 )
 
 
-def model_capacity(model):
+def model_capacity(model: str | None) -> float | None:
     """Capacity for a known model, else None so the configured fallback applies."""
     name = (model or "").strip().lower()
     return next((kwh for prefix, kwh in MODEL_CAPACITY_KWH if name.startswith(prefix)), None)
@@ -55,7 +59,9 @@ class SourceMissing(ValueError):
     """A selected device or provider entry lacks a required, enabled entity."""
 
 
-def _device_entities(registry, device_id, domain, suffix):
+def _device_entities(
+    registry: er.EntityRegistry, device_id: str, domain: str, suffix: str
+) -> list[str]:
     return [
         e.entity_id
         for e in er.async_entries_for_device(registry, device_id)
@@ -63,25 +69,27 @@ def _device_entities(registry, device_id, domain, suffix):
     ]
 
 
-def _device_entity(registry, device_id, domain, suffix):
+def _device_entity(registry: er.EntityRegistry, device_id: str, domain: str, suffix: str) -> str:
     found = _device_entities(registry, device_id, domain, suffix)
     if len(found) != 1:
         raise SourceMissing(suffix)
     return found[0]
 
 
-def _entry_entity(registry, platform, entry_id, domain, key):
+def _entry_entity(
+    registry: er.EntityRegistry, platform: str, entry_id: str, domain: str, key: str
+) -> str:
     entity = registry.async_get_entity_id(domain, platform, f"{entry_id}_{key}")
-    if entity is None or registry.async_get(entity).disabled:
+    if entity is None or cast(er.RegistryEntry, registry.async_get(entity)).disabled:
         raise SourceMissing(key)
     return entity
 
 
-def resolve(hass, selection):
+def resolve(hass: HomeAssistant, selection: Mapping[str, Any]) -> dict[str, Any]:
     """Return the reader mapping for one flow selection or raise SourceMissing."""
     registry = er.async_get(hass)
     devices = selection["battery_devices"]
-    data = {}
+    data: dict[str, Any] = {}
     for key, spec in BATTERY.items():
         try:
             data[key] = [_device_entity(registry, device, *spec) for device in devices]
@@ -102,11 +110,11 @@ def resolve(hass, selection):
     return data
 
 
-def own_pv_entity(hass, entry_id):
+def own_pv_entity(hass: HomeAssistant, entry_id: str) -> str | None:
     return er.async_get(hass).async_get_entity_id("sensor", DOMAIN, f"{entry_id}_{OWN_PV_KEY}")
 
 
-def ecoflow_devices(hass, domain, suffix):
+def ecoflow_devices(hass: HomeAssistant, domain: str, suffix: str) -> list[str]:
     """Device IDs that expose exactly one matching ecoflow_cloud entity."""
     registry, devices = er.async_get(hass), dr.async_get(hass)
     return [
@@ -117,11 +125,11 @@ def ecoflow_devices(hass, domain, suffix):
     ]
 
 
-def provider_entries(hass, domain):
+def provider_entries(hass: HomeAssistant, domain: str) -> list[str]:
     return [e.entry_id for e in hass.config_entries.async_entries(domain)]
 
 
-def pv_energy_candidates(hass):
+def pv_energy_candidates(hass: HomeAssistant) -> list[str]:
     """Existing Riemann-sum PV energy sensors; the user keeps their history."""
     return [
         e.entity_id

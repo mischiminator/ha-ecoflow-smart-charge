@@ -3,6 +3,22 @@
 Releases are created by pushing a `vX.Y.Z` tag; the release workflow checks the tag against
 `manifest.json`, `pyproject.toml` and this file and publishes the section below as release notes.
 
+## [1.2.0] - 2026-12-06
+
+### Added
+- Entry-scoped, translated Repairs for damaged recovery journals, pending recovery in Shadow and overlapping controllers.
+- Complete setup-field/entity documentation, recovery automation examples and a 54-rule unofficial Quality Scale evidence matrix.
+
+### Changed
+- Plan and PV entities reflect missing source data while safety/configuration controls remain available; source outages and recovery are logged once each.
+- Controller device model/version, entity categories, native energy/date classes and declarative icons are exposed. Rarely used marker/reference-price diagnostics default to disabled for new installations.
+- Strict mypy checks cover every integration module and run in CI.
+- Native setup uses Home Assistant Rename rather than a separate name field, retaining legacy labels and controller identity during reconfiguration.
+
+### Fixed
+- Entity and domain actions report translated validation/operational failures, preserving pending recovery and persisted stop choices after transport failures.
+- Native setup/reconfiguration recover on the same form after invalid battery selections, missing entities, unavailable sources or invalid units.
+
 ## [1.1.1] - 2026-12-06
 
 ### Fixed

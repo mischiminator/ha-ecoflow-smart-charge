@@ -117,7 +117,7 @@ async def test_source_to_plan_selects_tariff_and_fails_closed_on_wrong_home(hass
         with pytest.raises(ValueError, match="source_unavailable"):
             reader.numeric(data["reserve_entities"][0], now, None)
         hass.states.async_set(data["reserve_entities"][0], "13", {"unit_of_measurement": "%"})
-        # Beyond the device age the blocking source is named and logged once.
+        # A continuing outage names its source without logging each changed error.
         stale = now + timedelta(seconds=700)
         with (
             patch("custom_components.ecoflow_smart_charge.reader.dt_util.now", return_value=stale),
@@ -127,7 +127,7 @@ async def test_source_to_plan_selects_tariff_and_fails_closed_on_wrong_home(hass
             second = await reader.refresh()
         assert first["detail"] == "ValueError: source_stale: sensor.soc_0"
         assert second["detail"] == first["detail"] and not second["valid"]
-        logger.warning.assert_called_once()
+        logger.warning.assert_not_called()
         reader.entry = MockConfigEntry(domain=DOMAIN, data={**data, "tariff_key": "Missing"})
         reader.prices_fetched = None
         assert not (await reader.refresh())["valid"]

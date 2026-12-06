@@ -1,6 +1,7 @@
 """Settings policies preserve advanced values and share one effective backend model."""
 
 import pytest
+from homeassistant.exceptions import ServiceValidationError
 from test_config_flow import submit
 from test_native import selection
 
@@ -192,7 +193,7 @@ async def test_legacy_native_options_and_selects(hass):
     assert effective_settings(entry.options)["minimum_net_saving_ct"] == 8.7
     before = dict(entry.options)
     for entity, invalid in ((mode, "active"), (policy, "invalid")):
-        with pytest.raises(ValueError):
+        with pytest.raises(ServiceValidationError):
             await entity.async_select_option(invalid)
         assert dict(entry.options) == before
     await mode.async_select_option("simple")

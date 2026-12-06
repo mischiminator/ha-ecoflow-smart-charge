@@ -30,6 +30,7 @@ async def test_config_flow_accepts_any_battery_count(hass, count) -> None:
     result = await submit(hass, selection(hass, batteries=count, pv=None))
     assert result["type"] == "create_entry"
     entry = result["result"]
+    assert entry.unique_id is None  # Stable battery IDs enforce physical ownership instead.
     await hass.async_block_till_done()
     for key in ("soc_entities", "reserve_entities", "charge_energy_entities"):
         assert len(entry.data[key]) == count
