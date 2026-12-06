@@ -47,10 +47,14 @@ async def test_user_action_reports_runtime_transport_failure(controller, failure
     assert raised.value.translation_key == failure
 
 
-async def test_successful_request_does_not_replay_stale_failure(controller):
+@pytest.mark.parametrize("setting", [False, True])
+async def test_successful_request_does_not_replay_stale_failure(controller, setting):
     runtime = controller.runtime_data
     runtime.last_error = "device_command_failed"
-    await runtime.async_request(runtime.async_recalculate())
+    operation = (
+        runtime.async_set_setting("efficiency", 0.85) if setting else runtime.async_recalculate()
+    )
+    await runtime.async_request(operation)
     assert runtime.last_error is None
 
 
@@ -84,3 +88,34 @@ async def test_real_transport_failure_reaches_button_but_keeps_recovery_journal(
     await runtime.async_recalculate()
     assert runtime.last_error == "device_command_failed"
     assert runtime.journal.record.reserves_before == originals
+
+
+@pytest.mark.parametrize("control", ["permission", "shadow"])
+async def test_failed_stop_reports_error_and_persists_safe_choice(
+    hass, freezer, active_controller, control
+):
+    from homeassistant.helpers import entity_registry as er
+
+    entry, _ = active_controller
+    runtime = entry.runtime_data
+    originals = dict(runtime.journal.record.reserves_before)
+    runtime._write = AsyncMock(side_effect=OSError("synthetic transport failure"))
+    freezer.tick(31)
+    if control == "permission":
+        platform, service, key = "switch", "turn_off", "master"
+        data = {}
+    else:
+        platform, service, key = "select", "select_option", "mode"
+        data = {"option": "shadow"}
+    entity_id = er.async_get(hass).async_get_entity_id(platform, DOMAIN, f"{entry.entry_id}_{key}")
+    with pytest.raises(HomeAssistantError) as raised:
+        await hass.services.async_call(
+            platform, service, {"entity_id": entity_id, **data}, blocking=True
+        )
+    assert raised.value.translation_key == "device_command_failed"
+    assert runtime.journal.record.reserves_before == originals
+    assert runtime.journal.record.phase == "restore_pending"
+    if control == "permission":
+        assert entry.options["master"] is False
+    else:
+        assert entry.options["mode"] == runtime.mode == "shadow"

@@ -31,6 +31,7 @@ def test_plans_are_unavailable_without_sources_but_status_and_controls_remain_av
     entry = entry_with_no_plan()
     plan = PlanSensor(entry, "grid_kwh")
     assert not plan.available
+    assert PlanSensor(entry, "corrected_forecast_kwh").native_value is None
     entry.runtime_data.reader.input = object()
     assert plan.available
     entry.runtime_data.reader.input = None
