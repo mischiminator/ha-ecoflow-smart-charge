@@ -108,6 +108,14 @@ class Runtime:
         if self.mode != "active" or not self._mapping_valid():
             self.status = self._idle_status()
             return False
+        try:
+            if not isinstance(targets, dict) or set(targets) != set(self.writers):
+                raise ValueError("targets do not match configured writers")
+            for value in targets.values():
+                finite(value, 3)
+        except ValueError:
+            self.last_error = "invalid_command_targets"
+            return False
         phase = "restore_pending" if restore else "charge_pending"
         if restore and self.journal.record.phase != "restore_pending":
             await self.journal.async_update_phase("restore_pending", targets)
