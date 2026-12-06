@@ -15,7 +15,13 @@
           "tariff_key": "Tibber home"
         },
         "data_description": {
-          "pv_entity": "Keeps the history of an existing Riemann-sum PV sensor. Leave empty to let the integration integrate the batteries' PV power itself (the load profile needs a few days of history first)."
+          "name": "A display name for this controller, useful when you have separate battery systems.",
+          "battery_devices": "Select one to ten batteries from the same EcoFlow system. Their physical reserve is synchronized; each battery can belong to only one controller.",
+          "meter_device": "Select the EcoFlow Smart Meter measuring this household’s net grid energy for the consumption profile.",
+          "forecast_entry": "Select the Forecast.Solar installation providing today’s total and remaining energy forecast and tomorrow’s forecast for this system.",
+          "prices_entry": "Select the Tibber Prices entry providing the current electricity price and best-price window for this household.",
+          "pv_entity": "Optional energy sensor with historical PV statistics (Wh or kWh). Leave empty to calculate PV energy from the batteries’ PV power; its history must build before the consumption profile is ready.",
+          "tariff_key": "Select or enter the Tibber home key returned by tibber.get_prices. It must match the selected household’s prices."
         }
       },
       "reconfigure": {
@@ -31,7 +37,13 @@
           "tariff_key": "Tibber home"
         },
         "data_description": {
-          "pv_entity": "Keeps the history of an existing Riemann-sum PV sensor. Leave empty to let the integration integrate the batteries' PV power itself (the load profile needs a few days of history first)."
+          "name": "A display name for this controller, useful when you have separate battery systems.",
+          "battery_devices": "Select one to ten batteries from the same EcoFlow system. Their physical reserve is synchronized; each battery can belong to only one controller.",
+          "meter_device": "Select the EcoFlow Smart Meter measuring this household’s net grid energy for the consumption profile.",
+          "forecast_entry": "Select the Forecast.Solar installation providing today’s total and remaining energy forecast and tomorrow’s forecast for this system.",
+          "prices_entry": "Select the Tibber Prices entry providing the current electricity price and best-price window for this household.",
+          "pv_entity": "Optional energy sensor with historical PV statistics (Wh or kWh). Leave empty to calculate PV energy from the batteries’ PV power; its history must build before the consumption profile is ready.",
+          "tariff_key": "Select or enter the Tibber home key returned by tibber.get_prices. It must match the selected household’s prices."
         }
       }
     },
@@ -42,7 +54,7 @@
       "device_entities_missing": "A selected device or entry lacks a required entity (SOC, reserve, Self-powered, charge/discharge energy, PV power, grid energy, forecast, price or best-price window), or it is disabled."
     },
     "abort": {
-      "already_configured": "At least one reserve target is already owned by another entry.",
+      "already_configured": "At least one battery or reserve target is already owned by another entry.",
       "recovery_pending": "Pending recovery: source mappings cannot be changed.",
       "reconfigure_successful": "Sources reconfigured; entry will reload."
     }
@@ -73,18 +85,29 @@
           "charging_policy": "Charging policy"
         },
         "data_description": {
-          "charging_policy": "Save more: charge even for a small expected saving. Balanced: charge for a clear expected saving after losses and battery wear (default). Protect battery: charge only for a particularly large expected saving. Savings are estimated and are not guaranteed. Technical settings remain effective and can be edited in Advanced."
+          "charging_policy": "Save more: charge even for a small expected saving. Balanced: charge for a clear expected saving after losses and battery wear (default). Protect battery: charge only for a particularly large expected saving. Savings are estimated and are not guaranteed. Technical settings remain effective and can be edited in Advanced.",
+          "mode": "Shadow previews without device commands. Active may control reserves. Switching to Shadow requests restoration first; pending recovery must still be confirmed.",
+          "minimum_price_advantage_percent": "Required percentage advantage over the later consumption-weighted grid price. Used only in Advanced; losses and wear are checked separately.",
+          "charge_ceiling_ct": "Maximum current electricity price permitting grid charging, in ct/kWh. Applies in Simple and Advanced.",
+          "master": "Allow new charging sessions in Active. Turning this off requests restoration of saved reserves; wait for confirmation before removing the integration.",
+          "efficiency": "Estimated grid-to-battery-to-household efficiency as a fraction (0.01–1, not a percentage). Applies in both settings modes.",
+          "wear_cost_ct": "Estimated battery wear cost per delivered kWh, in ct/kWh. Included in the expected net benefit in both settings modes.",
+          "minimum_net_saving_ct": "Required estimated net benefit per delivered kWh after losses, wear and price-coverage adjustments. Used only in Advanced; savings are not guaranteed.",
+          "capacity_kwh": "Capacity in kWh per battery whose model is unknown. Recognized models use their model-specific capacity in both settings modes."
         }
       }
     },
     "error": {
-      "invalid_setting": "Invalid or non-finite setting outside supported bounds."
+      "invalid_setting": "Invalid or non-finite setting outside supported bounds.",
+      "invalid_master": "Price charging must be enabled or disabled.",
+      "invalid_mode": "Select Shadow or Active controller mode.",
+      "unknown_setting": "A setting is not supported in this settings mode."
     }
   },
   "services": {
     "recalculate": {
       "name": "Recalculate plan",
-      "description": "Refresh and evaluate the configured sources through the runtime. Shadow never sends device commands; in active mode the normal safety and recovery gates apply.",
+      "description": "Refresh and evaluate the configured sources through the runtime. Shadow never sends device commands; in active mode the normal safety and recovery gates apply. Administrators only; automations without a user context remain allowed.",
       "fields": {
         "config_entry_id": {
           "name": "Integration entry",
@@ -229,6 +252,17 @@
         "balanced": "Balanced",
         "protect_battery": "Protect battery"
       }
+    }
+  },
+  "exceptions": {
+    "source_conflict": {
+      "message": "These batteries or reserve controls are already assigned to another EcoFlow Smart Charge entry. Resolve the overlapping selection before loading this controller; keep any pending recovery journal."
+    },
+    "controller_unavailable": {
+      "message": "The selected EcoFlow Smart Charge controller is not loaded or is unavailable."
+    },
+    "controller_request_rejected": {
+      "message": "The controller rejected the request ({error_type}). Check its availability and recovery status."
     }
   }
 }
