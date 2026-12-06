@@ -19,6 +19,7 @@ async def test_setup_uses_ha_rename_instead_of_asking_for_a_name(hass):
     result = await hass.config_entries.flow.async_configure(form["flow_id"], chosen)
     entry = result["result"]
     assert entry.title == "EcoFlow Smart Charge"
+    assert entry.unique_id is None  # Ownership is enforced by stable battery device IDs.
     assert "name" not in entry.data
     await hass.async_block_till_done()
     assert await hass.config_entries.async_unload(entry.entry_id)
@@ -76,5 +77,6 @@ async def test_native_flow_recovers_on_the_same_flow(hass, source, failure):
     else:
         assert result["type"] == "create_entry"
         entry = result["result"]
+    assert entry.unique_id is None
     await hass.async_block_till_done()
     assert await hass.config_entries.async_unload(entry.entry_id)
