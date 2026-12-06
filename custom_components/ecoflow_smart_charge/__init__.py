@@ -76,15 +76,18 @@ async def _register_card(hass: HomeAssistant) -> None:
 async def async_setup_entry(hass: HomeAssistant, entry: SmartChargeConfigEntry) -> bool:
     from homeassistant.const import EVENT_HOMEASSISTANT_STARTED, EVENT_HOMEASSISTANT_STOP
     from homeassistant.core import callback
+    from homeassistant.exceptions import ConfigEntryError
     from homeassistant.helpers.event import async_track_state_change_event, async_track_time_change
     from homeassistant.helpers.storage import Store
 
+    from .config_flow import source_conflict
     from .reader import SourceReader
     from .runtime import Runtime
     from .storage import PersistentSessionStore
 
     journal = PersistentSessionStore(Store(hass, STORE_VERSION, f"{DOMAIN}.{entry.entry_id}"))
     await journal.async_load()
+    data = entry.data
     if "battery_devices" in entry.data and journal.record is None and not journal.blocked:
         # Follow entity renames; a pending session keeps the mapping it saved reserves for.
         from .sources import SourceMissing, resolve
@@ -94,7 +97,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: SmartChargeConfigEntry) 
         except KeyError, SourceMissing:
             resolved = {}
         if resolved and any(entry.data.get(k) != v for k, v in resolved.items()):
-            hass.config_entries.async_update_entry(entry, data={**entry.data, **resolved})
+            data = {**entry.data, **resolved}
+    if source_conflict(hass, data, exclude_entry_id=entry.entry_id):
+        raise ConfigEntryError(translation_domain=DOMAIN, translation_key="source_conflict")
+    if data != entry.data:
+        hass.config_entries.async_update_entry(entry, data=data)
     reader = SourceReader(hass, entry, journal)
 
     async def read(entity):

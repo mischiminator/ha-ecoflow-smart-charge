@@ -50,6 +50,20 @@ FIELDS = (
 MODES = ("shadow", "active")
 
 
+def source_conflict(hass, data, exclude_entry_id=None) -> bool:
+    """Check stable battery ownership, with reserve IDs for legacy entries."""
+    devices = set(data.get("battery_devices", []))
+    reserves = set(data.get("reserve_entities", []))
+    return any(
+        entry.entry_id != exclude_entry_id
+        and (
+            devices.intersection(entry.data.get("battery_devices", []))
+            or reserves.intersection(entry.data.get("reserve_entities", []))
+        )
+        for entry in hass.config_entries.async_entries(DOMAIN)
+    )
+
+
 def validate_settings(values):
     for key, (_, lo, hi) in SETTINGS.items():
         if key in values:
@@ -213,12 +227,7 @@ class EcoFlowSmartChargeConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             if error:
                 errors["base"] = error
             else:
-                # Physical reserve targets, not private source IDs, determine duplicate ownership.
-                chosen = set(data["reserve_entities"])
-                if any(
-                    chosen.intersection(e.data.get("reserve_entities", []))
-                    for e in self._async_current_entries()
-                ):
+                if source_conflict(self.hass, data):
                     return self.async_abort(reason="already_configured")
                 return self.async_create_entry(
                     title=data["name"], data=data, options=NEW_ENTRY_OPTIONS
@@ -253,12 +262,7 @@ class EcoFlowSmartChargeConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             if error:
                 errors["base"] = error
             else:
-                chosen = set(data["reserve_entities"])
-                if any(
-                    e.entry_id != entry.entry_id
-                    and chosen.intersection(e.data.get("reserve_entities", []))
-                    for e in self._async_current_entries()
-                ):
+                if source_conflict(self.hass, data, exclude_entry_id=entry.entry_id):
                     return self.async_abort(reason="already_configured")
                 # Replace, not merge: an emptied PV field switches to the own PV sensor.
                 return self.async_update_reload_and_abort(entry, data=data)
