@@ -1,6 +1,6 @@
 # Platinum rules — unofficial custom-integration assessment
 
-Assessed on **December 6, 2026** against the official 54-rule list (20 Bronze, 10 Silver, 21 Gold, 3 Platinum). This is a repository self-assessment, **not an official Home Assistant tier or certification**. No core tier is added to manifest.json. The installed/published v1.1.1 release does not acquire these unreleased changes automatically.
+Assessed on **December 6, 2026** against the official 54-rule list (20 Bronze, 10 Silver, 21 Gold, 3 Platinum). This is a repository self-assessment, **not an official Home Assistant tier or certification**. No core tier is added to manifest.json. These implementation changes are included from v1.2.0; earlier installed versions require an explicit update.
 
 ## Result
 
@@ -114,4 +114,4 @@ Independent code review approved the implementation at `e0a9ea2125a4090457ae6214
 
 ## Limits
 
-No official tier is awarded to custom integrations. This task does not publish, deploy, restart Home Assistant or send physical reserve commands. Real-device operation, future support responsiveness, and current-branch remote HACS/hassfest jobs are not established by offline pytest/mypy. Review the diff and validate the integration in a real installation before a release. The released baseline remains v1.1.1 until a separately authorized release.
+No official tier is awarded to custom integrations. Publication is separate from deployment: this assessment does not establish a Home Assistant update/restart or any physical reserve commands. Real-device operation, future support responsiveness, and current-branch remote HACS/hassfest jobs are not established by offline pytest/mypy. Review the diff and validate the integration in a real installation before a release. The assessment compared against v1.1.1; the reviewed implementation is included from v1.2.0.

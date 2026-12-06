@@ -22,7 +22,7 @@ def entry_with_no_plan():
         reader=SimpleNamespace(input=None),
         journal=SimpleNamespace(full_marker_day=None, learning={"correction": 1}),
         mode="shadow",
-        version="1.1.1",
+        version="1.2.0",
     )
     return entry
 

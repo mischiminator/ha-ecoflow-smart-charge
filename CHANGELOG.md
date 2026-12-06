@@ -3,7 +3,7 @@
 Releases are created by pushing a `vX.Y.Z` tag; the release workflow checks the tag against
 `manifest.json`, `pyproject.toml` and this file and publishes the section below as release notes.
 
-## [Unreleased]
+## [1.2.0] - 2026-12-06
 
 ### Added
 - Entry-scoped, translated Repairs for damaged recovery journals, pending recovery in Shadow and overlapping controllers.
