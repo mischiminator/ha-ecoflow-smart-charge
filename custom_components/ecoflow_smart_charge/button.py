@@ -3,6 +3,9 @@
 from homeassistant.components.button import ButtonEntity
 
 from .entity import RuntimeEntity
+from .runtime import SmartChargeConfigEntry
+
+PARALLEL_UPDATES = 1
 
 
 class RecalculateButton(RuntimeEntity, ButtonEntity):
@@ -10,5 +13,5 @@ class RecalculateButton(RuntimeEntity, ButtonEntity):
         await self.runtime.async_recalculate()
 
 
-async def async_setup_entry(hass, entry, async_add_entities):
+async def async_setup_entry(hass, entry: SmartChargeConfigEntry, async_add_entities):
     async_add_entities([RecalculateButton(entry, "recalculate")])

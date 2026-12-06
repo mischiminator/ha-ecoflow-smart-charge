@@ -16,12 +16,14 @@ from homeassistant.util import dt as dt_util
 
 from .entity import RuntimeEntity
 from .planner.forecast import solar_day
+from .runtime import SmartChargeConfigEntry
 from .settings import effective_settings
 from .sources import OWN_PV_KEY
 from .storage import finite
 
 # Longer gaps (HA stalled or stopped) are skipped instead of extrapolated.
 MAX_GAP = timedelta(minutes=10)
+PARALLEL_UPDATES = 0
 
 KEYS = (
     "status",
@@ -188,7 +190,7 @@ class PVEnergySensor(RuntimeEntity, RestoreSensor):
         return round(self.total, 4)
 
 
-async def async_setup_entry(hass, entry, async_add_entities):
+async def async_setup_entry(hass, entry: SmartChargeConfigEntry, async_add_entities):
     entities = [PlanSensor(entry, key) for key in KEYS]
     if not entry.data.get("pv_entity") and entry.data.get("pv_power_entities"):
         entities.append(PVEnergySensor(entry))

@@ -120,7 +120,7 @@ The integration's number entities show the saved numerical settings. Editing eit
 | **Price charging enabled** | Allows new charging sessions; turning it off requests restoration of a running session's saved reserves |
 | **Recalculate plan** | Requests a fresh evaluation immediately |
 
-Automations can also call `ecoflow_smart_charge.recalculate` with `config_entry_id` to target an integration entry.
+Automations can also call `ecoflow_smart_charge.recalculate` with `config_entry_id` to target an integration entry. This domain action requires an administrator when called by a user; automations without a user context remain supported. The standard **Recalculate plan** button uses Home Assistant's normal entity-control permissions, not this administrator-only restriction.
 
 ## Dashboard card
 
@@ -159,6 +159,8 @@ Evaluation runs on the minute safety timer, quarter-hour schedule and selected s
 
 ## Safety and recovery
 
+The selected batteries belong to one EcoFlow system and **always synchronize the same physical reserve**. Individual entity reports may arrive at different times; they do not represent independently configurable physical reserves. Use separate integration entries only for separate, non-overlapping battery systems.
+
 - **Save before writing.** Original reserves and command intent are stored before device commands are sent.
 - **Respect original reserves.** Charge targets are never below the reserves saved at the start of the session.
 - **Check device reports.** A service acknowledgement alone does not confirm a change. When fresh system-load readings identify exactly one master, only that battery receives reserve commands and the other batteries' reports confirm synchronization. With one battery, it confirms itself; without a unique master, batteries are commanded and confirmed individually.
@@ -196,6 +198,15 @@ The downloadable integration diagnostics contain summary mode, status and recove
 On Home Assistant 2026.11 and newer, repository updates appear under **Settings → Updates** through Marketplace. Keep the GitHub connection available for custom-repository updates. After updating the integration, restart Home Assistant as requested to load the new code. The bundled card is cache-busted automatically; reload the dashboard if it still shows the old interface.
 
 Configuration changes and software updates are different: saving settings does not require a restart, but installing an integration update does.
+
+## Safe removal
+
+1. Turn **Price charging enabled** off to prevent new sessions and request restoration of the saved reserves. Keep the controller in **Active** until restoration finishes. If it is already in Shadow with pending recovery, leave price charging off and switch back to Active so recovery can complete.
+2. Wait until **Charging session active** and **Recovery pending** are both off and there is no recovery warning. Check the EcoFlow reserve reports against the original reserve; a command acknowledgement or switching to Shadow is **not** confirmation that restoration finished.
+3. If recovery is pending or blocked, **do not remove, disable, force-unload or uninstall the integration yet**. Restore source/device availability and let recovery finish. For a damaged journal or recovery that cannot complete, retain the journal and a Home Assistant backup, confirm the intended reserve directly through EcoFlow, and resolve the recovery state before continuing. Do not delete or edit the journal to hide the warning.
+4. Once restoration is confirmed, remove the EcoFlow Smart Charge entry under **Settings → Devices & services**. Remove every entry before uninstalling the repository, and keep the EcoFlow source integration available until recovery has finished.
+5. On Home Assistant 2026.11 and newer, open the repository in **Settings → Marketplace** and choose **⋮ → Uninstall**. On a supported 2026.10 installation, uninstall the repository through HACS instead. Restart Home Assistant to finish unloading the removed integration; follow its repair/restart prompt.
+6. Remove EcoFlow Smart Charge cards from dashboards and update automations/scripts that refer to its entities or domain action. The bundled card needs no separate uninstall. If you manually added a dashboard resource, remove that resource too.
 
 ## Development
 

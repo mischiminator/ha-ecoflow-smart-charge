@@ -15,7 +15,13 @@
           "tariff_key": "Tibber-Haushalt"
         },
         "data_description": {
-          "pv_entity": "Übernimmt den Verlauf eines vorhandenen Riemann-PV-Sensors. Leer lassen, dann berechnet die Integration die PV-Energie selbst aus der PV-Leistung der Akkus (das Lastprofil braucht dann erst einige Tage Verlauf)."
+          "name": "Anzeigename dieser Steuerung, hilfreich bei mehreren getrennten Akkusystemen.",
+          "battery_devices": "Einen bis zehn Akkus desselben EcoFlow-Systems auswählen. Ihre physische Reserve ist synchronisiert; jeder Akku darf nur einer Steuerung gehören.",
+          "meter_device": "Den EcoFlow Smart Meter auswählen, der die Netto-Netzenergie dieses Haushalts für das Verbrauchsprofil misst.",
+          "forecast_entry": "Die Forecast.Solar-Anlage auswählen, die für dieses System die gesamte und verbleibende Energieprognose für heute sowie die Prognose für morgen liefert.",
+          "prices_entry": "Den Tibber-Prices-Eintrag auswählen, der den aktuellen Strompreis und den Bestpreis-Zeitraum für diesen Haushalt liefert.",
+          "pv_entity": "Optionaler Energiezähler mit historischen PV-Statistiken (Wh oder kWh). Leer lassen, um die PV-Energie aus der PV-Leistung der Akkus zu berechnen; dessen Verlauf muss sich erst aufbauen, bevor das Verbrauchsprofil bereit ist.",
+          "tariff_key": "Den von tibber.get_prices gelieferten Tibber-Haushaltsschlüssel auswählen oder eingeben. Er muss zu den Preisen des ausgewählten Haushalts passen."
         }
       },
       "reconfigure": {
@@ -31,7 +37,13 @@
           "tariff_key": "Tibber-Haushalt"
         },
         "data_description": {
-          "pv_entity": "Übernimmt den Verlauf eines vorhandenen Riemann-PV-Sensors. Leer lassen, dann berechnet die Integration die PV-Energie selbst aus der PV-Leistung der Akkus (das Lastprofil braucht dann erst einige Tage Verlauf)."
+          "name": "Anzeigename dieser Steuerung, hilfreich bei mehreren getrennten Akkusystemen.",
+          "battery_devices": "Einen bis zehn Akkus desselben EcoFlow-Systems auswählen. Ihre physische Reserve ist synchronisiert; jeder Akku darf nur einer Steuerung gehören.",
+          "meter_device": "Den EcoFlow Smart Meter auswählen, der die Netto-Netzenergie dieses Haushalts für das Verbrauchsprofil misst.",
+          "forecast_entry": "Die Forecast.Solar-Anlage auswählen, die für dieses System die gesamte und verbleibende Energieprognose für heute sowie die Prognose für morgen liefert.",
+          "prices_entry": "Den Tibber-Prices-Eintrag auswählen, der den aktuellen Strompreis und den Bestpreis-Zeitraum für diesen Haushalt liefert.",
+          "pv_entity": "Optionaler Energiezähler mit historischen PV-Statistiken (Wh oder kWh). Leer lassen, um die PV-Energie aus der PV-Leistung der Akkus zu berechnen; dessen Verlauf muss sich erst aufbauen, bevor das Verbrauchsprofil bereit ist.",
+          "tariff_key": "Den von tibber.get_prices gelieferten Tibber-Haushaltsschlüssel auswählen oder eingeben. Er muss zu den Preisen des ausgewählten Haushalts passen."
         }
       }
     },
@@ -42,7 +54,7 @@
       "device_entities_missing": "Einem ausgewählten Gerät oder Eintrag fehlt eine benötigte Entität (SOC, Reserve, Self-powered, Lade-/Entladeenergie, PV-Leistung, Netzenergie, Prognose, Preis oder Bestpreis-Zeitraum), oder sie ist deaktiviert."
     },
     "abort": {
-      "already_configured": "Mindestens ein Reserve-Ziel gehört bereits zu einem anderen Eintrag.",
+      "already_configured": "Mindestens ein Akku oder Reserve-Ziel gehört bereits zu einem anderen Eintrag.",
       "recovery_pending": "Offene Wiederherstellung: Quellenzuordnung darf nicht geändert werden.",
       "reconfigure_successful": "Quellen neu konfiguriert; Eintrag wird neu geladen."
     }
@@ -73,18 +85,29 @@
           "charging_policy": "Ladestrategie"
         },
         "data_description": {
-          "charging_policy": "Mehr sparen: lädt schon bei kleiner erwarteter Ersparnis. Ausgewogen: lädt bei deutlicher erwarteter Ersparnis nach Ladeverlusten und Akkuverschleiß (Standard). Akku schonen: lädt nur bei besonders großer erwarteter Ersparnis. Die Ersparnis wird geschätzt und ist nicht garantiert. Technische Werte bleiben wirksam und sind unter Erweitert einstellbar."
+          "charging_policy": "Mehr sparen: lädt schon bei kleiner erwarteter Ersparnis. Ausgewogen: lädt bei deutlicher erwarteter Ersparnis nach Ladeverlusten und Akkuverschleiß (Standard). Akku schonen: lädt nur bei besonders großer erwarteter Ersparnis. Die Ersparnis wird geschätzt und ist nicht garantiert. Technische Werte bleiben wirksam und sind unter Erweitert einstellbar.",
+          "mode": "Shadow zeigt den Plan ohne Gerätebefehle. Aktiv darf Reserven steuern. Der Wechsel zu Shadow fordert zuerst die Wiederherstellung an; offene Wiederherstellung muss noch bestätigt werden.",
+          "minimum_price_advantage_percent": "Erforderlicher prozentualer Vorteil gegenüber dem späteren, verbrauchsgewichteten Netzpreis. Nur unter Erweitert wirksam; Verluste und Verschleiß werden separat geprüft.",
+          "charge_ceiling_ct": "Maximaler aktueller Strompreis für Netzladung in ct/kWh. Gilt unter Einfach und Erweitert.",
+          "master": "Erlaubt neue Ladesitzungen im aktiven Modus. Ausschalten fordert die Wiederherstellung der gespeicherten Reserven an; vor dem Entfernen die Bestätigung abwarten.",
+          "efficiency": "Geschätzter Wirkungsgrad vom Netz über den Akku zum Haushalt als Anteil (0,01–1, keine Prozentangabe). Gilt in beiden Einstellungsmodi.",
+          "wear_cost_ct": "Geschätzter Akkuverschleiß je gelieferter kWh in ct/kWh. Fließt in beiden Einstellungsmodi in den erwarteten Nettovorteil ein.",
+          "minimum_net_saving_ct": "Erforderlicher geschätzter Nettovorteil je gelieferter kWh nach Verlusten, Verschleiß und Anpassung an die Preisabdeckung. Nur unter Erweitert wirksam; Ersparnisse sind nicht garantiert.",
+          "capacity_kwh": "Kapazität in kWh je Akku mit unbekanntem Modell. Erkannte Modelle verwenden in beiden Einstellungsmodi ihre modellspezifische Kapazität."
         }
       }
     },
     "error": {
-      "invalid_setting": "Ungültiger oder nicht endlicher Wert außerhalb der Grenzen."
+      "invalid_setting": "Ungültiger oder nicht endlicher Wert außerhalb der Grenzen.",
+      "invalid_master": "Preisladung muss ein- oder ausgeschaltet sein.",
+      "invalid_mode": "Shadow oder Aktiv als Steuerungsmodus auswählen.",
+      "unknown_setting": "Eine Einstellung wird in diesem Einstellungsmodus nicht unterstützt."
     }
   },
   "services": {
     "recalculate": {
       "name": "Plan neu berechnen",
-      "description": "Quellen neu auswerten. Shadow sendet niemals Gerätebefehle; im aktiven Modus gelten die normalen Sicherheits- und Wiederherstellungssperren.",
+      "description": "Quellen neu auswerten. Shadow sendet niemals Gerätebefehle; im aktiven Modus gelten die normalen Sicherheits- und Wiederherstellungssperren. Nur für Administratoren; Automationen ohne Benutzerkontext bleiben zulässig.",
       "fields": {
         "config_entry_id": {
           "name": "Integrationseintrag",
@@ -229,6 +252,17 @@
         "balanced": "Ausgewogen",
         "protect_battery": "Akku schonen"
       }
+    }
+  },
+  "exceptions": {
+    "source_conflict": {
+      "message": "Diese Akkus oder Reservesteuerungen sind bereits einem anderen EcoFlow-Smart-Charge-Eintrag zugeordnet. Behebe die überlappende Auswahl, bevor dieser Controller geladen wird. Bewahre ein vorhandenes Wiederherstellungsjournal auf."
+    },
+    "controller_unavailable": {
+      "message": "Die ausgewählte EcoFlow-Smart-Charge-Steuerung ist nicht geladen oder nicht verfügbar."
+    },
+    "controller_request_rejected": {
+      "message": "Die Steuerung hat die Anfrage abgelehnt ({error_type}). Verfügbarkeit und Wiederherstellungsstatus prüfen."
     }
   }
 }

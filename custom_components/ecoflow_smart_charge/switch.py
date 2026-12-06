@@ -3,6 +3,9 @@
 from homeassistant.components.switch import SwitchEntity
 
 from .entity import RuntimeEntity
+from .runtime import SmartChargeConfigEntry
+
+PARALLEL_UPDATES = 1
 
 
 class MasterSwitch(RuntimeEntity, SwitchEntity):
@@ -17,5 +20,5 @@ class MasterSwitch(RuntimeEntity, SwitchEntity):
         await self.runtime.async_set_setting("master", False)
 
 
-async def async_setup_entry(hass, entry, async_add_entities):
+async def async_setup_entry(hass, entry: SmartChargeConfigEntry, async_add_entities):
     async_add_entities([MasterSwitch(entry, "master")])

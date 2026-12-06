@@ -3,6 +3,9 @@
 from homeassistant.components.binary_sensor import BinarySensorEntity
 
 from .entity import RuntimeEntity
+from .runtime import SmartChargeConfigEntry
+
+PARALLEL_UPDATES = 0
 
 KEYS = (
     "shadow_active",
@@ -32,5 +35,5 @@ class GateSensor(RuntimeEntity, BinarySensorEntity):
         return bool(gate.get("allowed") and gate.get("valid") and gate.get("master"))
 
 
-async def async_setup_entry(hass, entry, async_add_entities):
+async def async_setup_entry(hass, entry: SmartChargeConfigEntry, async_add_entities):
     async_add_entities([GateSensor(entry, key) for key in KEYS])

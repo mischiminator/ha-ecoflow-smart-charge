@@ -6,7 +6,10 @@ from homeassistant.components.select import SelectEntity
 
 from .config_flow import MODES
 from .entity import RuntimeEntity
+from .runtime import SmartChargeConfigEntry
 from .settings import CHARGING_POLICIES, SETTINGS_MODES, effective_settings
+
+PARALLEL_UPDATES = 1
 
 
 class ModeSelect(RuntimeEntity, SelectEntity):
@@ -35,7 +38,7 @@ class SettingsSelect(RuntimeEntity, SelectEntity):
         await self.runtime.async_set_setting(self.key, option)
 
 
-async def async_setup_entry(hass, entry, async_add_entities):
+async def async_setup_entry(hass, entry: SmartChargeConfigEntry, async_add_entities):
     async_add_entities(
         [
             ModeSelect(entry, "mode"),

@@ -4,6 +4,9 @@ from homeassistant.components.number import NumberEntity, NumberMode
 
 from .config_flow import SETTINGS
 from .entity import RuntimeEntity
+from .runtime import SmartChargeConfigEntry
+
+PARALLEL_UPDATES = 1
 
 
 class SettingNumber(RuntimeEntity, NumberEntity):
@@ -27,5 +30,5 @@ class SettingNumber(RuntimeEntity, NumberEntity):
         await self.runtime.async_set_setting(self.setting, value)
 
 
-async def async_setup_entry(hass, entry, async_add_entities):
+async def async_setup_entry(hass, entry: SmartChargeConfigEntry, async_add_entities):
     async_add_entities([SettingNumber(entry, key) for key in SETTINGS])

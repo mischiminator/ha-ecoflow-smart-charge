@@ -53,9 +53,10 @@ def validate_session(raw):
     if not isinstance(raw, dict):
         raise ValueError("invalid session object")  # noqa: TRY004 - one validation error contract
     record = SessionRecord(**raw)
-    # The reserves to restore are what matters; the rest is our own bookkeeping.
     if (
-        datetime.fromisoformat(record.created_at).tzinfo is None
+        not isinstance(record.session_id, str)
+        or not record.session_id
+        or datetime.fromisoformat(record.created_at).tzinfo is None
         or record.phase not in PHASES
         or not isinstance(record.reserves_before, dict)
         or not 1 <= len(record.reserves_before) <= MAX_BATTERIES
@@ -65,6 +66,33 @@ def validate_session(raw):
         if not isinstance(entity, str) or not entity.startswith("number."):
             raise ValueError("invalid writer")
         finite(value, 3)
+    writers = set(record.reserves_before)
+    for targets in (record.pending_targets, record.charge_targets, record.intent_targets):
+        if not isinstance(targets, dict) or set(targets) - writers:
+            raise ValueError("invalid target writers")
+        for entity, value in targets.items():
+            finite(value, record.reserves_before[entity])
+    if record.charge_targets and set(record.charge_targets) != writers:
+        raise ValueError("incomplete charge targets")
+    for mapping, value_type in (
+        (record.intent_at, str),
+        (record.command_ids, str),
+        (record.readback, dict),
+    ):
+        if (
+            not isinstance(mapping, dict)
+            or set(mapping) - writers
+            or any(not isinstance(value, value_type) for value in mapping.values())
+        ):
+            raise ValueError("invalid session bookkeeping")
+    stamps = list(record.intent_at.values())
+    if record.restore_started_at is not None:
+        stamps.append(record.restore_started_at)
+    for stamp in stamps:
+        if not isinstance(stamp, str) or datetime.fromisoformat(stamp).tzinfo is None:
+            raise ValueError("invalid intent timestamp")
+    iso_day(record.solar_day)
+    iso_day(record.full_marker_day)
     return record
 
 
@@ -144,6 +172,8 @@ class PersistentSessionStore:
     async def _save(self, record, **changes):
         if self.blocked:
             raise ValueError("journal recovery blocked")
+        if record is not None:
+            validate_session(asdict(record))
         envelope = self.envelope(record, **changes)
         # The minute safety check repeats unchanged state; skip the flash write.
         if envelope != self._saved:

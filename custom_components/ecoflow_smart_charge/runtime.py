@@ -6,6 +6,7 @@ import asyncio
 from datetime import UTC, datetime
 from uuid import uuid4
 
+from homeassistant.config_entries import ConfigEntry
 from homeassistant.exceptions import HomeAssistantError
 
 from .storage import finite
@@ -14,6 +15,8 @@ from .storage import finite
 RETARGET_POINTS = 2.0
 # EcoFlow syncs a master's reserve to its slaves within seconds and reports only changes.
 UNCHANGED_GRACE = 120
+
+type SmartChargeConfigEntry = ConfigEntry[Runtime]
 
 
 class Runtime:
@@ -107,6 +110,14 @@ class Runtime:
     async def _execute(self, targets, *, restore):
         if self.mode != "active" or not self._mapping_valid():
             self.status = self._idle_status()
+            return False
+        try:
+            if not isinstance(targets, dict) or set(targets) != set(self.writers):
+                raise ValueError("targets do not match configured writers")
+            for entity, value in targets.items():
+                finite(value, self.journal.record.reserves_before[entity])
+        except ValueError:
+            self.last_error = "invalid_command_targets"
             return False
         phase = "restore_pending" if restore else "charge_pending"
         if restore and self.journal.record.phase != "restore_pending":
@@ -225,7 +236,8 @@ class Runtime:
             if self.mode == "active":
                 record = self.journal.record
                 if record and (
-                    record.phase == "restore_pending"
+                    self.draining
+                    or record.phase == "restore_pending"
                     or gate.get("full")
                     or not all(gate.get(k) for k in ("valid", "allowed", "master"))
                 ):

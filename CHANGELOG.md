@@ -3,6 +3,22 @@
 Releases are created by pushing a `vX.Y.Z` tag; the release workflow checks the tag against
 `manifest.json`, `pyproject.toml` and this file and publishes the section below as release notes.
 
+## [1.1.1] - 2026-12-06
+
+### Fixed
+- A controller that fails to unload stays in restore-only recovery, including storage failures or cancellation before restoration intent is saved.
+- Renaming a reserve entity no longer allows a second controller to acquire the same battery. Ownership is checked during setup, adding an entry and reconfiguration.
+- Source reconfiguration reloads through the entry's update listener, resolving the Home Assistant reload-helper deprecation while options-only changes apply in place.
+
+### Security
+- User calls to `ecoflow_smart_charge.recalculate` now require administrator access. Automations without a user context remain supported; the Recalculate plan button follows normal entity-control permissions.
+- Persisted session targets and bookkeeping are validated before recovery. Invalid targets, targets outside the selected batteries and values below the saved original reserves are rejected before device commands.
+
+### Changed
+- Added complete English and German descriptions for native setup and options fields, plus translated controller errors.
+- Documented safe removal, confirmed restoration and pending-recovery handling, and refreshed Marketplace installation and update instructions.
+- Declared entity-platform concurrency and typed runtime entries, and expanded the offline suite to 470 tests with full measured Python statement and branch coverage.
+
 ## [1.1.0] - 2026-11-13
 
 ### Added

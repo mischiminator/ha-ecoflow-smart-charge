@@ -5,15 +5,18 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 import voluptuous as vol
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.service import async_register_admin_service
 
 from .const import DOMAIN, PLATFORMS, STORE_VERSION
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 if TYPE_CHECKING:
-    from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import HomeAssistant
+
+    from .runtime import SmartChargeConfigEntry
 
 
 async def async_setup(hass: HomeAssistant, config: dict) -> bool:
@@ -21,18 +24,28 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
 
     async def handle(call):
         entry = hass.config_entries.async_get_entry(call.data["config_entry_id"])
-        if entry is None or entry.domain != DOMAIN or getattr(entry, "runtime_data", None) is None:
-            raise ServiceValidationError("configured controller entry is unavailable")
+        if (
+            entry is None
+            or entry.domain != DOMAIN
+            or entry.state is not ConfigEntryState.LOADED
+            or getattr(entry, "runtime_data", None) is None
+        ):
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="controller_unavailable"
+            )
         try:
             await entry.runtime_data.async_recalculate()
         except (ValueError, OSError, RuntimeError) as err:
             raise ServiceValidationError(
-                "controller request rejected: " + type(err).__name__
+                translation_domain=DOMAIN,
+                translation_key="controller_request_rejected",
+                translation_placeholders={"error_type": type(err).__name__},
             ) from err
 
     await _register_card(hass)
     if not hass.services.has_service(DOMAIN, "recalculate"):
-        hass.services.async_register(
+        async_register_admin_service(
+            hass,
             DOMAIN,
             "recalculate",
             handle,
@@ -60,18 +73,21 @@ async def _register_card(hass: HomeAssistant) -> None:
     add_extra_js_url(hass, f"{CARD_URL}?v={hashlib.sha256(content).hexdigest()[:12]}")
 
 
-async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+async def async_setup_entry(hass: HomeAssistant, entry: SmartChargeConfigEntry) -> bool:
     from homeassistant.const import EVENT_HOMEASSISTANT_STARTED, EVENT_HOMEASSISTANT_STOP
     from homeassistant.core import callback
+    from homeassistant.exceptions import ConfigEntryError
     from homeassistant.helpers.event import async_track_state_change_event, async_track_time_change
     from homeassistant.helpers.storage import Store
 
+    from .config_flow import source_conflict
     from .reader import SourceReader
     from .runtime import Runtime
     from .storage import PersistentSessionStore
 
     journal = PersistentSessionStore(Store(hass, STORE_VERSION, f"{DOMAIN}.{entry.entry_id}"))
     await journal.async_load()
+    data = entry.data
     if "battery_devices" in entry.data and journal.record is None and not journal.blocked:
         # Follow entity renames; a pending session keeps the mapping it saved reserves for.
         from .sources import SourceMissing, resolve
@@ -81,7 +97,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         except KeyError, SourceMissing:
             resolved = {}
         if resolved and any(entry.data.get(k) != v for k, v in resolved.items()):
-            hass.config_entries.async_update_entry(entry, data={**entry.data, **resolved})
+            data = {**entry.data, **resolved}
+    if source_conflict(hass, data, exclude_entry_id=entry.entry_id):
+        raise ConfigEntryError(translation_domain=DOMAIN, translation_key="source_conflict")
+    if data != entry.data:
+        hass.config_entries.async_update_entry(entry, data=data)
     reader = SourceReader(hass, entry, journal)
 
     async def read(entity):
@@ -149,8 +169,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         ]
     )
 
+    configured_data = dict(entry.data)
+
     async def updated(_hass, _updated_entry):
-        await runtime.async_apply_options()
+        if _updated_entry.data != configured_data:
+            _hass.config_entries.async_schedule_reload(_updated_entry.entry_id)
+        else:
+            await runtime.async_apply_options()
 
     entry.async_on_unload(entry.add_update_listener(updated))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
@@ -159,7 +184,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     return True
 
 
-async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+async def async_unload_entry(hass: HomeAssistant, entry: SmartChargeConfigEntry) -> bool:
     runtime = entry.runtime_data
     safe = await runtime.async_close()
     if not safe:
