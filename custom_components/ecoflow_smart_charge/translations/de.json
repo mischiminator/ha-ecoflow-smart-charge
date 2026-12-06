@@ -6,7 +6,6 @@
         "title": "EcoFlow Smart Charge",
         "description": "EcoFlow-Geräte und Anbieter-Einträge auswählen; alle Entitäten werden automatisch gefunden. Keine Cloud-Zugangsdaten. Neue Einträge starten im Shadow-Modus.",
         "data": {
-          "name": "Name",
           "battery_devices": "EcoFlow-Akkus (einer oder mehrere)",
           "meter_device": "EcoFlow Smart Meter (Netz-Saldo)",
           "forecast_entry": "Forecast.Solar-Eintrag",
@@ -15,7 +14,6 @@
           "tariff_key": "Tibber-Haushalt"
         },
         "data_description": {
-          "name": "Anzeigename dieser Steuerung, hilfreich bei mehreren getrennten Akkusystemen.",
           "battery_devices": "Einen bis zehn Akkus desselben EcoFlow-Systems auswählen. Ihre physische Reserve ist synchronisiert; jeder Akku darf nur einer Steuerung gehören.",
           "meter_device": "Den EcoFlow Smart Meter auswählen, der die Netto-Netzenergie dieses Haushalts für das Verbrauchsprofil misst.",
           "forecast_entry": "Die Forecast.Solar-Anlage auswählen, die für dieses System die gesamte und verbleibende Energieprognose für heute sowie die Prognose für morgen liefert.",
@@ -28,7 +26,6 @@
         "title": "Quellen neu zuordnen",
         "description": "Nur ohne offene Sitzung.",
         "data": {
-          "name": "Name",
           "battery_devices": "EcoFlow-Akkus (einer oder mehrere)",
           "meter_device": "EcoFlow Smart Meter (Netz-Saldo)",
           "forecast_entry": "Forecast.Solar-Eintrag",
@@ -37,7 +34,6 @@
           "tariff_key": "Tibber-Haushalt"
         },
         "data_description": {
-          "name": "Anzeigename dieser Steuerung, hilfreich bei mehreren getrennten Akkusystemen.",
           "battery_devices": "Einen bis zehn Akkus desselben EcoFlow-Systems auswählen. Ihre physische Reserve ist synchronisiert; jeder Akku darf nur einer Steuerung gehören.",
           "meter_device": "Den EcoFlow Smart Meter auswählen, der die Netto-Netzenergie dieses Haushalts für das Verbrauchsprofil misst.",
           "forecast_entry": "Die Forecast.Solar-Anlage auswählen, die für dieses System die gesamte und verbleibende Energieprognose für heute sowie die Prognose für morgen liefert.",

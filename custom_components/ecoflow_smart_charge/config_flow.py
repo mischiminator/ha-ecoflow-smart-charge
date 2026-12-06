@@ -48,7 +48,6 @@ TRIPLES = (
 )
 # What the user picks; everything in SINGLES/TRIPLES is resolved from it.
 FIELDS = (
-    "name",
     "battery_devices",
     "meter_device",
     "forecast_entry",
@@ -222,7 +221,6 @@ def mapping_schema(homes: Sequence[str] = ()) -> HASchema:
         "HASchema",
         vol.Schema(
             {
-                vol.Required("name", default="EcoFlow Smart Charge"): str,
                 vol.Required("battery_devices"): device(multiple=True),
                 vol.Required("meter_device"): device(),
                 vol.Required("forecast_entry"): entry(FORECAST_SOLAR),
@@ -252,7 +250,7 @@ class EcoFlowSmartChargeConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 if source_conflict(self.hass, data):
                     return self.async_abort(reason="already_configured")
                 return self.async_create_entry(
-                    title=data["name"], data=data, options=NEW_ENTRY_OPTIONS
+                    title="EcoFlow Smart Charge", data=data, options=NEW_ENTRY_OPTIONS
                 )
         homes, suggested = await suggestions(self.hass)
         return self.async_show_form(
@@ -289,6 +287,8 @@ class EcoFlowSmartChargeConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 data = cast(dict[str, Any], data)
                 if source_conflict(self.hass, data, exclude_entry_id=entry.entry_id):
                     return self.async_abort(reason="already_configured")
+                if "name" in entry.data:
+                    data["name"] = entry.data["name"]
                 # Replace, not merge: an emptied PV field switches to the own PV sensor.
                 if entry.update_listeners:
                     return self.async_update_and_abort(entry, data=data)

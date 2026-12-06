@@ -243,14 +243,12 @@ async def test_reconfigure_recovers_after_invalid_input_and_clears_optional_pv(h
     assert result["errors"] == {"base": "battery_count_invalid"}
     assert dict(entry.data) == original
     updated = {key: value for key, value in chosen.items() if key != "pv_entity"}
-    result = await hass.config_entries.flow.async_configure(
-        flow["flow_id"], {**updated, "name": "Renamed controller"}
-    )
+    result = await hass.config_entries.flow.async_configure(flow["flow_id"], updated)
     assert result["type"] == "abort"
     assert result["reason"] == "reconfigure_successful"
     await hass.async_block_till_done()
     assert "pv_entity" not in entry.data
-    assert entry.data["name"] == "Renamed controller"
+    assert "name" not in entry.data
     assert entry.data["battery_devices"] == chosen["battery_devices"]
     assert entry.runtime_data.reader.data["pv_entity"]
     assert await hass.config_entries.async_unload(entry.entry_id)

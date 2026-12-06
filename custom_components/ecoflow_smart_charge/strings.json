@@ -6,7 +6,6 @@
         "title": "EcoFlow Smart Charge",
         "description": "Select the EcoFlow devices and the provider entries; all entities are found automatically. No cloud credentials. New entries start in shadow mode.",
         "data": {
-          "name": "Name",
           "battery_devices": "EcoFlow batteries (1 or more)",
           "meter_device": "EcoFlow Smart Meter (net grid energy)",
           "forecast_entry": "Forecast.Solar entry",
@@ -15,7 +14,6 @@
           "tariff_key": "Tibber home"
         },
         "data_description": {
-          "name": "A display name for this controller, useful when you have separate battery systems.",
           "battery_devices": "Select one to ten batteries from the same EcoFlow system. Their physical reserve is synchronized; each battery can belong to only one controller.",
           "meter_device": "Select the EcoFlow Smart Meter measuring this household’s net grid energy for the consumption profile.",
           "forecast_entry": "Select the Forecast.Solar installation providing today’s total and remaining energy forecast and tomorrow’s forecast for this system.",
@@ -28,7 +26,6 @@
         "title": "Reconfigure sources",
         "description": "Only without a pending session.",
         "data": {
-          "name": "Name",
           "battery_devices": "EcoFlow batteries (1 or more)",
           "meter_device": "EcoFlow Smart Meter (net grid energy)",
           "forecast_entry": "Forecast.Solar entry",
@@ -37,7 +34,6 @@
           "tariff_key": "Tibber home"
         },
         "data_description": {
-          "name": "A display name for this controller, useful when you have separate battery systems.",
           "battery_devices": "Select one to ten batteries from the same EcoFlow system. Their physical reserve is synchronized; each battery can belong to only one controller.",
           "meter_device": "Select the EcoFlow Smart Meter measuring this household’s net grid energy for the consumption profile.",
           "forecast_entry": "Select the Forecast.Solar installation providing today’s total and remaining energy forecast and tomorrow’s forecast for this system.",
