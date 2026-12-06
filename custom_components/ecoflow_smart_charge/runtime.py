@@ -225,7 +225,8 @@ class Runtime:
             if self.mode == "active":
                 record = self.journal.record
                 if record and (
-                    record.phase == "restore_pending"
+                    self.draining
+                    or record.phase == "restore_pending"
                     or gate.get("full")
                     or not all(gate.get(k) for k in ("valid", "allowed", "master"))
                 ):
