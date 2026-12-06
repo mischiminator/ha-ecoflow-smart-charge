@@ -14,10 +14,10 @@ class MasterSwitch(RuntimeEntity, SwitchEntity):
         return self.entry.options.get("master", False)
 
     async def async_turn_on(self, **kwargs):
-        await self.runtime.async_set_setting("master", True)
+        await self.runtime.async_request(self.runtime.async_set_setting("master", True))
 
     async def async_turn_off(self, **kwargs):
-        await self.runtime.async_set_setting("master", False)
+        await self.runtime.async_request(self.runtime.async_set_setting("master", False))
 
 
 async def async_setup_entry(hass, entry: SmartChargeConfigEntry, async_add_entities):

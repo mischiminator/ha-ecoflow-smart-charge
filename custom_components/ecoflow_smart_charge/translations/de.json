@@ -255,6 +255,15 @@
     }
   },
   "exceptions": {
+    "controller_action_failed": {
+      "message": "Die Controller-Aktion ist fehlgeschlagen. Prüfe die Datenquellen und den Wiederherstellungsstatus vor einem erneuten Versuch."
+    },
+    "device_command_failed": {
+      "message": "Ein Reservebefehl ist fehlgeschlagen. Der Wiederherstellungsstatus wurde beibehalten. Prüfe die Akkus und die EcoFlow-Verbindung."
+    },
+    "invalid_command_targets": {
+      "message": "Die angeforderten Reservezielwerte passen nicht zu den gespeicherten sicheren Akkueinstellungen. Prüfe den Wiederherstellungsstatus."
+    },
     "source_conflict": {
       "message": "Diese Akkus oder Reservesteuerungen sind bereits einem anderen EcoFlow-Smart-Charge-Eintrag zugeordnet. Behebe die überlappende Auswahl, bevor dieser Controller geladen wird. Bewahre ein vorhandenes Wiederherstellungsjournal auf."
     },

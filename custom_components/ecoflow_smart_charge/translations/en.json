@@ -255,6 +255,15 @@
     }
   },
   "exceptions": {
+    "controller_action_failed": {
+      "message": "The controller action failed. Check source availability and recovery status before retrying."
+    },
+    "device_command_failed": {
+      "message": "A reserve command failed. Recovery state has been retained; check the batteries and EcoFlow connection before retrying."
+    },
+    "invalid_command_targets": {
+      "message": "The requested reserve targets do not match the saved safe battery settings. Check the controller recovery status."
+    },
     "source_conflict": {
       "message": "These batteries or reserve controls are already assigned to another EcoFlow Smart Charge entry. Resolve the overlapping selection before loading this controller; keep any pending recovery journal."
     },

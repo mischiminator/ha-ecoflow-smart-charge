@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Awaitable
 from datetime import UTC, datetime
 from uuid import uuid4
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 
+from .const import DOMAIN
 from .storage import finite
 
 # Forecasts move every quarter hour; smaller target changes are not worth a command.
@@ -229,8 +231,27 @@ class Runtime:
             await self.journal.async_set_marker(record.solar_day)
         return await self._execute(dict(record.reserves_before), restore=True)
 
+    async def async_request(self, operation: Awaitable[None]) -> None:
+        """Report user-action errors; background retries keep their existing contract."""
+        try:
+            await operation
+        except (ValueError, TypeError) as err:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="controller_request_rejected",
+                translation_placeholders={"error_type": type(err).__name__},
+            ) from err
+        except (OSError, RuntimeError, HomeAssistantError) as err:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="controller_action_failed",
+            ) from err
+        if self.last_error in ("device_command_failed", "invalid_command_targets"):
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key=self.last_error)
+
     async def async_recalculate(self):
         async with self._lock:
+            self.last_error = None
             gate = await self._gate()
             self.status = self._idle_status()
             if self.mode == "active":
@@ -253,6 +274,7 @@ class Runtime:
 
         merge_settings(self.entry.options, {key: value})
         async with self._lock:
+            self.last_error = None
             await self._async_apply_current_options()
             try:
                 while True:

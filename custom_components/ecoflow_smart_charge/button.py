@@ -10,7 +10,7 @@ PARALLEL_UPDATES = 1
 
 class RecalculateButton(RuntimeEntity, ButtonEntity):
     async def async_press(self):
-        await self.runtime.async_recalculate()
+        await self.runtime.async_request(self.runtime.async_recalculate())
 
 
 async def async_setup_entry(hass, entry: SmartChargeConfigEntry, async_add_entities):

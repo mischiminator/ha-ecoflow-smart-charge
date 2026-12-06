@@ -20,9 +20,9 @@ class ModeSelect(RuntimeEntity, SelectEntity):
         return self.runtime.mode
 
     async def async_select_option(self, option):
-        await self.runtime.async_set_setting("mode", option)
+        await self.runtime.async_request(self.runtime.async_set_setting("mode", option))
         if option == "active":
-            await self.runtime.async_recalculate()
+            await self.runtime.async_request(self.runtime.async_recalculate())
 
 
 class SettingsSelect(RuntimeEntity, SelectEntity):
@@ -35,7 +35,7 @@ class SettingsSelect(RuntimeEntity, SelectEntity):
         return effective_settings(self.entry.options)[self.key]
 
     async def async_select_option(self, option):
-        await self.runtime.async_set_setting(self.key, option)
+        await self.runtime.async_request(self.runtime.async_set_setting(self.key, option))
 
 
 async def async_setup_entry(hass, entry: SmartChargeConfigEntry, async_add_entities):

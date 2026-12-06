@@ -27,7 +27,7 @@ class SettingNumber(RuntimeEntity, NumberEntity):
         return self.entry.options.get(self.setting, self.default)
 
     async def async_set_native_value(self, value):
-        await self.runtime.async_set_setting(self.setting, value)
+        await self.runtime.async_request(self.runtime.async_set_setting(self.setting, value))
 
 
 async def async_setup_entry(hass, entry: SmartChargeConfigEntry, async_add_entities):

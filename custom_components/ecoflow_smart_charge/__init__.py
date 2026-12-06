@@ -33,14 +33,7 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
             raise ServiceValidationError(
                 translation_domain=DOMAIN, translation_key="controller_unavailable"
             )
-        try:
-            await entry.runtime_data.async_recalculate()
-        except (ValueError, OSError, RuntimeError) as err:
-            raise ServiceValidationError(
-                translation_domain=DOMAIN,
-                translation_key="controller_request_rejected",
-                translation_placeholders={"error_type": type(err).__name__},
-            ) from err
+        await entry.runtime_data.async_request(entry.runtime_data.async_recalculate())
 
     await _register_card(hass)
     if not hass.services.has_service(DOMAIN, "recalculate"):
