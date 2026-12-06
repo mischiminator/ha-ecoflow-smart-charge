@@ -4,16 +4,13 @@ from __future__ import annotations
 
 import math
 from collections.abc import Mapping, Sequence
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
 
 import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.config_entries import ConfigFlowResult
 from homeassistant.core import HomeAssistant, State, callback
 from homeassistant.helpers import selector
-
-# HA accepts legacy voluptuous schemas; its annotations now name probatio schemas.
-from probatio import Schema as HASchema
 
 from .const import DOMAIN
 from .planner.core import MAX_BATTERIES
@@ -26,6 +23,11 @@ from .settings import (
     effective_settings,
     merge_settings,
 )
+
+if TYPE_CHECKING:
+    # HA accepts legacy voluptuous schemas; current annotations name probatio schemas.
+    from probatio import Schema as HASchema
+
 
 SINGLES = (
     "grid_energy_entity",
@@ -217,7 +219,7 @@ def mapping_schema(homes: Sequence[str] = ()) -> HASchema:
         )
 
     return cast(
-        HASchema,
+        "HASchema",
         vol.Schema(
             {
                 vol.Required("name", default="EcoFlow Smart Charge"): str,
@@ -328,7 +330,7 @@ class EcoFlowSmartChargeOptionsFlow(config_entries.OptionsFlow):
         return self.async_show_form(
             step_id="init",
             data_schema=cast(
-                HASchema,
+                "HASchema",
                 vol.Schema(
                     {
                         vol.Required(
@@ -389,5 +391,5 @@ class EcoFlowSmartChargeOptionsFlow(config_entries.OptionsFlow):
                     vol.Coerce(float), vol.Range(min=lo, max=hi)
                 )
         return self.async_show_form(
-            step_id="settings", data_schema=cast(HASchema, vol.Schema(schema)), errors=errors
+            step_id="settings", data_schema=cast("HASchema", vol.Schema(schema)), errors=errors
         )

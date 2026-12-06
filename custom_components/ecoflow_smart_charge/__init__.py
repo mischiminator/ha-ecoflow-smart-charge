@@ -13,15 +13,13 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.service import async_register_admin_service
 from homeassistant.helpers.typing import ConfigType
 
-# Keep the existing voluptuous validator at HA's probatio-annotated boundary.
-from probatio import Schema as HASchema
-
 from .const import DOMAIN, PLATFORMS, STORE_VERSION
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
+    from probatio import Schema as HASchema
 
     from .runtime import SmartChargeConfigEntry
 
@@ -57,7 +55,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             DOMAIN,
             "recalculate",
             handle,
-            schema=cast(HASchema, vol.Schema({vol.Required("config_entry_id"): str})),
+            schema=cast("HASchema", vol.Schema({vol.Required("config_entry_id"): str})),
         )
     return True
 
