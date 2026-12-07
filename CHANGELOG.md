@@ -3,6 +3,11 @@
 Releases are created by pushing a `vX.Y.Z` tag; the release workflow checks the tag against
 `manifest.json`, `pyproject.toml` and this file and publishes the section below as release notes.
 
+## [1.2.1] - 2026-12-07
+
+### Fixed
+- Battery reconnections after Home Assistant starts now trigger immediate evaluation instead of waiting for the next minute safety check. Battery SOC becoming unavailable also triggers immediate evaluation.
+
 ## [1.2.0] - 2026-12-06
 
 ### Added
