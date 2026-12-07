@@ -153,7 +153,7 @@ The solar period is **not always tomorrow**: before sunset it is the remaining s
 
 During a session, target changes of at least **two percentage points** are followed, without lowering a battery below its original reserve. Once the grid share is covered, the target is held until the best-price window ends, provided the safety and economic conditions remain satisfied. The integration then requests restoration of the saved reserves.
 
-Evaluation runs on the minute safety timer, quarter-hour schedule and selected source changes. The full Tibber price series is fetched at most once per hour during normal successful operation. Only published prices are used: tomorrow's prices are considered when available, not at a guaranteed publication time.
+Evaluation runs on the minute safety timer, quarter-hour schedule and selected source changes. A selected battery's SOC becoming available or unavailable triggers evaluation immediately, including after Home Assistant starts; ordinary SOC updates still wait for the scheduled check. The full Tibber price series is fetched at most once per hour during normal successful operation. Only published prices are used: tomorrow's prices are considered when available, not at a guaranteed publication time.
 
 **PV correction:** eligible daily forecast/measurement comparisons are collected over time. After three accepted comparisons, the median of up to 14 ratios adjusts later forecasts. Until then, the factor is `1.0`. A day needs sufficient hourly PV statistics to contribute; this is separate from consumption-profile readiness.
 
