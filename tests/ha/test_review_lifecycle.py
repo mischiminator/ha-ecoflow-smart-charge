@@ -61,6 +61,70 @@ async def test_learning_failure_is_reported_but_closed_or_blocked_runtime_is_ski
     assert await hass.config_entries.async_unload(entry.entry_id)
 
 
+@pytest.mark.parametrize("missing", [None, "unknown", "unavailable"])
+@pytest.mark.parametrize("battery", [0, 1, 2])
+@pytest.mark.parametrize("mode", ["shadow", "active"])
+async def test_battery_recovery_refreshes_without_waiting_for_minute_tick(
+    hass, freezer, missing, battery, mode
+):
+    freezer.move_to("2026-01-04T20:04:10+00:00")
+    data = mapping(hass)
+    entity = data["soc_entities"][battery]
+    if missing is None:
+        hass.states.async_remove(entity)
+    else:
+        hass.states.async_set(entity, missing, {"unit_of_measurement": "%"})
+    await hass.async_block_till_done()
+    entry = MockConfigEntry(domain=DOMAIN, data=data, options={"mode": mode})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    runtime = entry.runtime_data
+
+    async def evaluate():
+        valid = all(
+            (state := hass.states.get(e)) is not None
+            and state.state not in ("unknown", "unavailable")
+            for e in data["soc_entities"]
+        )
+        return {"valid": valid, "allowed": False, "master": False}
+
+    runtime._evaluate = AsyncMock(side_effect=evaluate)
+    runtime._write = AsyncMock()
+    await runtime.async_recalculate()
+    assert not runtime.last_snapshot["valid"]
+    hass.states.async_set(entity, "50", {"unit_of_measurement": "%"})
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert runtime.last_snapshot["valid"]
+
+    runtime._evaluate.reset_mock()
+    for value in ("51", "52", "53"):
+        hass.states.async_set(entity, value, {"unit_of_measurement": "%"})
+        await hass.async_block_till_done(wait_background_tasks=True)
+    hass.states.async_set(entity, "53", {"unit_of_measurement": "%", "friendly_name": "Battery"})
+    await hass.async_block_till_done(wait_background_tasks=True)
+    runtime._evaluate.assert_not_awaited()
+
+    hass.states.async_set(entity, "unavailable")
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert not runtime.last_snapshot["valid"]
+    runtime._evaluate.reset_mock()
+    hass.states.async_set(entity, "unknown")
+    await hass.async_block_till_done(wait_background_tasks=True)
+    hass.states.async_remove(entity)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    runtime._evaluate.assert_not_awaited()
+    hass.states.async_set(entity, "53", {"unit_of_measurement": "%"})
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert runtime.last_snapshot["valid"]
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    runtime._evaluate.reset_mock()
+    hass.states.async_set(entity, "unavailable")
+    await hass.async_block_till_done(wait_background_tasks=True)
+    runtime._evaluate.assert_not_awaited()
+    runtime._write.assert_not_awaited()
+
+
 async def test_own_pv_sensor_skips_missing_source_without_fabricating_energy(hass):
     chosen = selection(hass, batteries=1, pv=None)
     flow = await hass.config_entries.flow.async_init(

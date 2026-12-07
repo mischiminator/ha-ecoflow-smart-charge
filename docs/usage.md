@@ -40,7 +40,7 @@ Controller mode is `shadow` (default, no commands) or `active`. Price charging p
 - One entry selects one synchronized battery system. Adding a physical battery requires explicit Reconfigure consent, and available history for its energy streams; the integration does not automatically adopt new hardware or remove devices owned by other integrations.
 - Only published EUR/kWh or ct/kWh prices are used. Estimates depend on history, forecasts, usable capacity, losses and wear assumptions; they are not measured savings or guarantees.
 - The consumption profile needs at least three valid samples in **every** hourly bucket from the previous 14 complete local days. Missing statistics can extend learning. PV correction separately needs three accepted daily comparisons.
-- Runtime decisions use existing HA states and events, a minute safety check and quarter-hour scheduling. Successful full Tibber price fetches are cached hourly. Source outages block charging; they do not justify substituting zero for missing data.
+- Runtime decisions use existing HA states and events, a minute safety check and quarter-hour scheduling. Battery SOC availability transitions trigger immediate evaluation after startup or reconnection; routine SOC value changes remain scheduled. Successful full Tibber price fetches are cached hourly. Source outages block charging; they do not justify substituting zero for missing data.
 - No separate vendor login, HTTP client, background discovery service or external credential store is created here. Repair problems in the source integrations through their own UI.
 
 ## Entity inventory

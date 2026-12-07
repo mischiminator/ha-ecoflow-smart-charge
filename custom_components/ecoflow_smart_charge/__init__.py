@@ -147,6 +147,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: SmartChargeConfigEntry) 
         if not runtime.closed:
             entry.async_create_background_task(hass, runtime.async_recalculate(), "ecoflow refresh")
 
+    @callback
+    def battery_availability_changed(event: Event[Any]) -> None:
+        old, new = event.data.get("old_state"), event.data.get("new_state")
+        was_missing = old is None or old.state in ("unknown", "unavailable")
+        is_missing = new is None or new.state in ("unknown", "unavailable")
+        # React to reconnects/loss immediately, not to every routine SOC report.
+        if was_missing != is_missing:
+            schedule(event)
+
     async def learn(_now: Event[Any] | datetime | None = None) -> None:
         if runtime.closed or journal.blocked:
             return
@@ -171,6 +180,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: SmartChargeConfigEntry) 
             async_track_time_change(hass, learn, minute=5, second=0),
             async_track_time_change(hass, learn, hour=0, minute=10, second=0),
             async_track_state_change_event(hass, reader.trigger_ids(), schedule),
+            async_track_state_change_event(
+                hass, entry.data.get("soc_entities", []), battery_availability_changed
+            ),
             hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, stop),
             hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STARTED, learn),
         ]
